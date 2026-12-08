@@ -112,22 +112,32 @@ def _strip_html(raw_text: str) -> str:
     return clean
 
 
-def _build_search_query(country: str, state: str, city: str, category: str) -> str:
+def _build_search_query(
+    country: str, state: str, city: str, category: str, keywords: str = ""
+) -> str:
     """Builds a targeted search query for local small business and consumer demand news."""
     cat_keywords = {
         "Daily Needs & Grocery": "grocery retail OR dairy milk shop OR local supermarket demand",
-        "Food & Beverage": "food delivery OR tiffin service OR bakery cafe small business",
+        "Food & Beverage": "healthy food delivery OR tiffin service OR bakery cafe small business",
+        "Food": "healthy food delivery OR tiffin service OR bakery cafe small business",
         "Home & Personal Services": "laundry service OR home cleaning OR salon personal care small business",
         "Repair & Local Retail": "mobile repair OR water delivery OR retail shop small business",
-        "Education & Tutoring": "tutoring coaching classes OR skill education center demand",
+        "Education & Tutoring": "online learning OR tutoring coaching classes OR skill education center demand",
+        "Education": "online learning OR tutoring coaching classes OR skill education center demand",
         "Logistics & Delivery": "local courier delivery service OR hyperlocal logistics",
         "Agri & Fresh Produce": "fresh vegetable produce distribution OR dairy farming market",
         "Sustainability & Recycling": "recycling waste management OR eco refill products small business",
-        "Healthcare & Wellness": "pharmacy diagnostics clinic OR home healthcare service",
-        "Digital & B2B Services": "small business bookkeeping OR digital retail services",
+        "Healthcare & Wellness": "healthcare clinic OR pharmacy diagnostics OR home health services",
+        "Healthcare": "healthcare clinic OR pharmacy diagnostics OR home health services",
+        "Digital & B2B Services": "financial services OR small business bookkeeping OR digital SME services",
+        "Finance": "financial services OR MSME tax bookkeeping OR wealth advisory small business",
+        "Business": "small business services OR B2B SME consulting OR digital agency",
     }
     kw = cat_keywords.get(category, "small business retail consumer demand local services")
-    return f"{country} {state} {kw} when:4y"
+    clean_user_kw = " ".join((keywords or "").strip().split()[:5])
+    if clean_user_kw:
+        return f"{country} {city} {clean_user_kw} {kw} when:4y"
+    return f"{country} {state} {city} {kw} when:4y"
 
 
 def _fetch_from_newsapi(
@@ -299,9 +309,10 @@ def collect_market_intelligence(
     category: str,
     force_refresh: bool = False,
     allow_network: bool = True,
+    keywords: str = "",
 ) -> Dict[str, Any]:
     """
-    Collects market records for `(country, state, city, area, category)`.
+    Collects market records for `(country, state, city, area, category, keywords)`.
     Returns:
       - `records`: list of article/evidence dicts
       - `data_status_label`: exact honest label ("Live data retrieved at ...", "Cached data from ...", or "Demo/sample data")
@@ -311,7 +322,8 @@ def collect_market_intelligence(
       - `locality_context`: demographic and commercial profile
     """
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-    cache_key = f"{country_code}_{state}_{city}_{category}".lower().replace(" ", "_")
+    kw_slug = "_".join((keywords or "").strip().lower().split()[:4])
+    cache_key = f"{country_code}_{state}_{city}_{category}_{kw_slug}".lower().replace(" ", "_").strip("_")
     locality_context = get_locality_context(country, state, city, area)
 
     # 1. Check fresh SQLite cache first (unless force_refresh=True)
@@ -336,7 +348,7 @@ def collect_market_intelligence(
             }
 
     # 2. Attempt live external retrieval if network is enabled
-    query = _build_search_query(country, state, city, category)
+    query = _build_search_query(country, state, city, category, keywords=keywords)
     live_records: List[Dict[str, Any]] = []
     active_source_name = ""
 

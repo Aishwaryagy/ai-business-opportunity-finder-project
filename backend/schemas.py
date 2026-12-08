@@ -44,6 +44,7 @@ class AuthVerifyRequest(BaseModel):
 
 class UserProfile(BaseModel):
     id: int
+    full_name: Optional[str] = ""
     email: str
     created_at: Optional[str] = None
     last_login_at: Optional[str] = None
@@ -57,14 +58,20 @@ class AuthVerifyResponse(BaseModel):
 
 
 class PasswordAuthRequest(BaseModel):
+    full_name: Optional[str] = Field(default="", description="User full name (for registration)")
     email: str = Field(..., description="User email address")
     password: str = Field(..., min_length=6, max_length=128, description="User account password")
-    mode: Optional[str] = Field(default="auto", description="'login', 'register', or 'auto'")
+    mode: Optional[str] = Field(default="login", description="'login', 'register', or 'auto'")
 
     @field_validator("email")
     @classmethod
     def check_email(cls, v: str) -> str:
         return validate_email_format(v)
+
+
+class LogoutRequest(BaseModel):
+    email: Optional[str] = Field(default="")
+    token: Optional[str] = Field(default="")
 
 
 class PasswordAuthResponse(BaseModel):
@@ -207,6 +214,7 @@ class OpportunityItem(BaseModel):
     country: str
     country_code: str
     state: str
+    district: Optional[str] = ""
     city: str
     area: str
     currency: str
@@ -245,6 +253,7 @@ class DiscoverRequest(BaseModel):
     email: Optional[str] = Field(default="guest@opportunity.ai")
     country: str = Field(..., min_length=2, description="Country name or ISO code")
     state: str = Field(..., min_length=1, description="State, province, or region")
+    district: Optional[str] = Field(default="", description="District or administrative division")
     city: str = Field(..., min_length=1, description="City or town")
     area: Optional[str] = Field(default="Central District", description="Neighbourhood or local area")
     category: str = Field(default="Daily Needs & Grocery", description="Preferred business category")
@@ -274,6 +283,7 @@ class DiscoverResponse(BaseModel):
     country: str
     country_code: str
     state: str
+    district: Optional[str] = ""
     city: str
     area: str
     category: str

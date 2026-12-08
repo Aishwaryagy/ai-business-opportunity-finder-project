@@ -8,6 +8,15 @@ Also supports custom manual entry when a user's local neighbourhood is not pre-l
 
 from typing import List, Dict, Any, Optional
 
+from india_districts import (
+    INDIA_STATES_AND_DISTRICTS,
+    get_india_states_list,
+    get_districts_for_india_state,
+    get_cities_for_india_district,
+    get_localities_for_india_city,
+    build_india_states_hierarchy_for_country_payload,
+)
+
 GLOBAL_LOCATIONS: List[Dict[str, Any]] = [
     {
         "country": "India",
@@ -17,38 +26,7 @@ GLOBAL_LOCATIONS: List[Dict[str, Any]] = [
         "currency_symbol": "₹",
         "region": "South Asia",
         "cost_index_usd": 0.28,  # Local cost multiplier vs US baseline
-        "states": {
-            "Karnataka": {
-                "Shivamogga": ["Gandhi Nagar", "Vinoba Nagar", "Gopi Circle", "Savalanga Road", "Tunga Nagar", "Kuvempu Road", "B.H. Road"],
-                "Bangalore": ["Whitefield", "Koramangala", "Indiranagar", "Electronic City", "Yelahanka", "Jayanagar", "HSR Layout", "Malleshwaram"],
-                "Mysore": ["Vijayanagar", "Kuvempunagar", "Saraswathipuram", "Hebbal", "Jayalakshmipuram", "Gokulam"],
-                "Mangalore": ["Kankanady", "Bejai", "Kadri", "Surathkal", "Hampankatta", "Bendoorwell"],
-                "Hubli-Dharwad": ["Vidyanagar", "Keshwapur", "Gokul Road", "Saptapur"],
-            },
-            "Maharashtra": {
-                "Mumbai": ["Andheri West", "Bandra", "Powai", "Dadar", "Borivali", "Lower Parel", "Thane West"],
-                "Pune": ["Kothrud", "Hinjewadi", "Viman Nagar", "Baner", "Wakad", "Hadapsar"],
-                "Nagpur": ["Dharampeth", "Sadar", "Sitabuldi", "Wardha Road"],
-            },
-            "Telangana": {
-                "Hyderabad": ["Hitech City", "Gachibowli", "Madhapur", "Kondapur", "Kukatpally", "Banjara Hills", "Secunderabad"],
-                "Warangal": ["Hanamkonda", "Kazipet", "Subedari"],
-            },
-            "Tamil Nadu": {
-                "Chennai": ["T Nagar", "Anna Nagar", "Velachery", "Adyar", "OMR", "Tambaram"],
-                "Coimbatore": ["RS Puram", "Gandhipuram", "Peelamedu", "Saravanampatti"],
-                "Madurai": ["Anna Nagar", "KK Nagar", "Goripalayam"],
-            },
-            "Delhi NCR": {
-                "New Delhi": ["Connaught Place", "Lajpat Nagar", "Dwarka", "Rohini", "Saket", "Karol Bagh"],
-                "Noida": ["Sector 18", "Sector 62", "Greater Noida West", "Sector 15"],
-                "Gurugram": ["Cyber City", "Sector 29", "Sohna Road", "Golf Course Road"],
-            },
-            "Gujarat": {
-                "Ahmedabad": ["Navrangpura", "Satellite", "Prahlad Nagar", "Maninagar", "Bopal"],
-                "Surat": ["Adajan", "Vesu", "Varachha", "Piplod"],
-            },
-        },
+        "states": build_india_states_hierarchy_for_country_payload(),
     },
     {
         "country": "United States",
@@ -420,13 +398,84 @@ def get_country_record(country_or_iso: str) -> Dict[str, Any]:
     return GLOBAL_LOCATIONS[0]
 
 
-def get_subdivisions_for_country(country_or_iso: str) -> Dict[str, Any]:
+def get_subdivisions_for_country(
+    country_or_iso: str,
+    state: Optional[str] = None,
+    district: Optional[str] = None,
+    city: Optional[str] = None,
+) -> Dict[str, Any]:
     """
-    Returns the cascading subdivisions (States -> Cities -> Neighbourhoods)
-    for a given country or ISO code.
+    Returns cascading subdivisions for a given country or ISO code:
+      Country -> State/Union Territory -> District -> City/Town -> Area/Locality.
+    For India, uses `india_districts.py` as the primary authoritative dataset across
+    all 28 States and 8 Union Territories (780+ districts).
     """
     record = get_country_record(country_or_iso)
+    is_india = record["country"].lower() == "india" or record["iso_code"].upper() == "IN"
     states_map = record.get("states", {})
+
+    if is_india:
+        states_list = get_india_states_list()
+        selected_state = state if (state and state in INDIA_STATES_AND_DISTRICTS) else (
+            state if (state and get_districts_for_india_state(state)) else (states_list[0] if states_list else "Karnataka")
+        )
+        districts_list = get_districts_for_india_state(selected_state) if selected_state else []
+        selected_district = (
+            district
+            if (district and district in districts_list)
+            else (districts_list[0] if districts_list else "")
+        )
+        cities_list = (
+            get_cities_for_india_district(selected_state, selected_district)
+            if selected_district
+            else []
+        )
+        selected_city = (
+            city
+            if (city and city in cities_list)
+            else (cities_list[0] if cities_list else selected_district)
+        )
+        locality_info = get_localities_for_india_city(selected_city, selected_district)
+
+        return {
+            "country": record["country"],
+            "iso_code": record["iso_code"],
+            "currency": record["currency"],
+            "currency_name": record["currency_name"],
+            "currency_symbol": record["currency_symbol"],
+            "cost_index_usd": record["cost_index_usd"],
+            "states": states_list,
+            "selected_state": selected_state,
+            "districts": districts_list,
+            "selected_district": selected_district,
+            "cities_for_district": cities_list,
+            "selected_city": selected_city,
+            "areas": locality_info["areas"],
+            "has_verified_micro_localities": locality_info["has_verified_micro_localities"],
+            "coverage_note": locality_info["coverage_note"],
+            "hierarchy": states_map,
+        }
+
+    # Non-India countries: map State/Province -> District/Metro -> City -> Areas
+    states_list = list(states_map.keys())
+    selected_state = (
+        state
+        if (state and state in states_map)
+        else (states_list[0] if states_list else "")
+    )
+    state_cities_map = states_map.get(selected_state, {}) if selected_state else {}
+    districts_list = list(state_cities_map.keys())
+    selected_district = (
+        district
+        if (district and district in state_cities_map)
+        else (districts_list[0] if districts_list else "")
+    )
+    cities_list = [selected_district] if selected_district else []
+    selected_city = (
+        city if (city and city in state_cities_map) else selected_district
+    )
+    areas_list = state_cities_map.get(selected_city, []) if selected_city else []
+
     return {
         "country": record["country"],
         "iso_code": record["iso_code"],
@@ -434,7 +483,15 @@ def get_subdivisions_for_country(country_or_iso: str) -> Dict[str, Any]:
         "currency_name": record["currency_name"],
         "currency_symbol": record["currency_symbol"],
         "cost_index_usd": record["cost_index_usd"],
-        "states": list(states_map.keys()),
+        "states": states_list,
+        "selected_state": selected_state,
+        "districts": districts_list,
+        "selected_district": selected_district,
+        "cities_for_district": cities_list,
+        "selected_city": selected_city,
+        "areas": areas_list,
+        "has_verified_micro_localities": len(areas_list) > 0,
+        "coverage_note": f"Verified metropolitan localities for {selected_city}" if areas_list else "",
         "hierarchy": states_map,
     }
 

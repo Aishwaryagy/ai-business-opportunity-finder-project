@@ -3,7 +3,7 @@
  * Centralized Frontend API Client (src/services/api.js)
  */
 
-const API_BASE = 'https://ai-business-opportunity-finder-project-production.up.railway.app/api';
+const API_BASE = '/api';
 
 async function request(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint}`;
@@ -53,8 +53,12 @@ export async function getCountries(searchQuery = '') {
   return request(`/countries${q}`);
 }
 
-export async function getCountrySubdivisions(countryNameOrIso) {
-  return request(`/locations?country=${encodeURIComponent(countryNameOrIso)}`);
+export async function getCountrySubdivisions(countryNameOrIso, { state, district, city } = {}) {
+  const params = new URLSearchParams({ country: countryNameOrIso });
+  if (state) params.set('state', state);
+  if (district) params.set('district', district);
+  if (city) params.set('city', city);
+  return request(`/locations?${params.toString()}`);
 }
 
 export async function getCurrencies(code = '') {
@@ -181,10 +185,29 @@ export async function clearPromptCache(promptType = '') {
   });
 }
 
-export async function loginWithPassword(email, password, mode = 'auto') {
+export async function loginWithPassword(email, password, mode = 'login', fullName = '') {
   return request('/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ email, password, mode }),
+    body: JSON.stringify({ email, password, mode, full_name: fullName }),
+  });
+}
+
+export async function registerWithPassword({ fullName, email, password }) {
+  return request('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({
+      full_name: fullName,
+      email,
+      password,
+      mode: 'register',
+    }),
+  });
+}
+
+export async function logoutSession(email = '', token = '') {
+  return request('/auth/logout', {
+    method: 'POST',
+    body: JSON.stringify({ email, token }),
   });
 }
 

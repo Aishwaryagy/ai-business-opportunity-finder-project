@@ -33,6 +33,7 @@ from database import (
     init_db,
     get_active_database_info,
     authenticate_or_register_user_password,
+    logout_user_session,
     set_user_otp,
     verify_user_otp,
     save_search_history,
@@ -58,6 +59,7 @@ from schemas import (
     AuthVerifyResponse,
     PasswordAuthRequest,
     PasswordAuthResponse,
+    LogoutRequest,
     DiscoverRequest,
     DiscoverResponse,
     AnalyzeRequest,
@@ -194,13 +196,24 @@ def list_countries(q: Optional[str] = Query(default=None, description="Optional 
 
 
 @app.get("/api/locations")
-def get_locations(country: Optional[str] = Query(default=None)) -> Dict[str, Any]:
+def get_locations(
+    country: Optional[str] = Query(default=None),
+    state: Optional[str] = Query(default=None),
+    district: Optional[str] = Query(default=None),
+    city: Optional[str] = Query(default=None),
+) -> Dict[str, Any]:
     """
-    Returns cascading subdivisions for a specific country if `country` query param is given,
-    plus the flat `cities` map for backward compatibility.
+    Returns cascading subdivisions for a specific country:
+      Country -> State/Union Territory -> District -> City/Town -> Area/Locality.
+    For India, uses `india_districts.py` across all 28 States and 8 Union Territories (780+ districts).
     """
     if country:
-        sub = get_subdivisions_for_country(country)
+        sub = get_subdivisions_for_country(
+            country_or_iso=country,
+            state=state,
+            district=district,
+            city=city,
+        )
         return {
             **sub,
             "cities": get_legacy_city_areas_mapping(),
@@ -264,6 +277,7 @@ def discover_opportunities_endpoint(payload: DiscoverRequest):
         result = discover_global_opportunities(
             country=payload.country,
             state=payload.state,
+            district=payload.district or payload.city,
             city=payload.city,
             area=payload.area or "Central Area",
             category=payload.category,
@@ -287,6 +301,7 @@ def discover_opportunities_endpoint(payload: DiscoverRequest):
             country=result["country"],
             country_code=result["country_code"],
             state=result["state"],
+            district=result.get("district") or result["city"],
             currency=result["currency"],
             budget=result["budget"],
             experience_level=payload.experience_level,
@@ -513,18 +528,24 @@ def assistant_query_endpoint(payload: AssistantQueryRequest) -> Dict[str, Any]:
 @app.post("/api/auth/login", response_model=PasswordAuthResponse)
 def login_with_password_endpoint(payload: PasswordAuthRequest):
     """
-    Authenticates or creates a user account using PBKDF2-HMAC-SHA256 (260,000 iterations)
-    salted password hashing stored in SQLite. No OTP required.
+    Authenticates an existing user account using PBKDF2-HMAC-SHA256 (260,000 iterations)
+    salted password hashing.
     """
     email = payload.email.strip().lower()
     password = payload.password
-    mode = (payload.mode or "auto").strip().lower()
+    mode = (payload.mode or "login").strip().lower()
+    full_name = (payload.full_name or "").strip()
 
     ok, msg, user_record = authenticate_or_register_user_password(
-        email=email, password=password, mode=mode
+        email=email, password=password, mode=mode, full_name=full_name
     )
     if not ok or not user_record:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=msg)
+        status_code = (
+            status.HTTP_400_BAD_REQUEST
+            if mode == "register"
+            else status.HTTP_401_UNAUTHORIZED
+        )
+        raise HTTPException(status_code=status_code, detail=msg)
 
     return PasswordAuthResponse(
         success=True,
@@ -532,19 +553,30 @@ def login_with_password_endpoint(payload: PasswordAuthRequest):
         hash_algorithm="PBKDF2-HMAC-SHA256 (260,000 iterations + 128-bit salt)",
         user={
             "id": user_record["id"],
+            "full_name": str(user_record.get("full_name") or ""),
             "email": user_record["email"],
             "created_at": str(user_record.get("created_at", "")),
             "last_login_at": str(user_record.get("last_login_at", "")),
         },
-        token=str(user_record.get("session_token") or f"biof_{secrets.token_urlsafe(16)}"),
+        token=str(user_record.get("session_token") or ""),
     )
 
 
 @app.post("/api/auth/register", response_model=PasswordAuthResponse)
 def register_with_password_endpoint(payload: PasswordAuthRequest):
-    """Creates a new user account with a PBKDF2-HMAC-SHA256 salted password hash."""
+    """
+    Creates a new user account with full_name and a PBKDF2-HMAC-SHA256 salted password hash.
+    Does not auto-login the user; the client redirects to Sign In after registration.
+    """
     payload.mode = "register"
     return login_with_password_endpoint(payload)
+
+
+@app.post("/api/auth/logout")
+def logout_endpoint(payload: LogoutRequest) -> Dict[str, Any]:
+    """Ends the current user session without deleting account or workspace records."""
+    logout_user_session(email=payload.email or "", token=payload.token or "")
+    return {"success": True, "message": "Logged out successfully."}
 
 
 @app.post("/api/auth/start", response_model=AuthStartResponse)

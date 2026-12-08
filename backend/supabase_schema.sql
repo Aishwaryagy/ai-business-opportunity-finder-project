@@ -8,6 +8,7 @@
 -- 1. USERS TABLE
 CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
+    full_name TEXT DEFAULT '',
     email TEXT UNIQUE NOT NULL,
     password_hash TEXT,
     password_salt TEXT,
@@ -31,6 +32,7 @@ CREATE TABLE IF NOT EXISTS search_history (
     country TEXT DEFAULT 'India',
     country_code TEXT DEFAULT 'IN',
     state TEXT DEFAULT 'Karnataka',
+    district TEXT DEFAULT '',
     city TEXT NOT NULL,
     area TEXT NOT NULL,
     domain TEXT NOT NULL,

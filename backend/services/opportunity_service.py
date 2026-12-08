@@ -28,6 +28,7 @@ from services.market_data_service import collect_market_intelligence
 from services.nlp_analysis_service import run_nlp_market_analysis
 from services.scoring_service import compute_transparent_score
 from services.financial_service import build_startup_budget_and_financials
+from services.domain_archetypes import EXTENDED_DOMAIN_ARCHETYPES
 from services.prompt_cache_service import (
     lookup_prompt_cache,
     store_prompt_cache,
@@ -1356,6 +1357,325 @@ def _get_cross_region_proven_archetypes_list(
     return selected
 
 
+# Configurable default target count (targets 8–10 genuinely relevant results when available)
+DEFAULT_MAX_OPPORTUNITIES = 9
+
+# Synonyms to improve keyword relevance matching without hardcoding user queries
+_KEYWORD_SYNONYMS: Dict[str, List[str]] = {
+    "healthy": ["salad", "protein", "millet", "organic", "juice", "low-oil", "diabetic", "nutrition", "clean", "diet", "wellness", "sprouted", "fruit", "snack"],
+    "food": ["tiffin", "meal", "kitchen", "bakery", "cafe", "coffee", "tea", "snack", "roti", "salad", "juice", "millet", "curry"],
+    "online": ["hybrid", "remote", "digital", "telehealth", "cohort", "virtual", "lms", "zoom", "e-commerce", "whatsapp"],
+    "learning": ["tutoring", "education", "academy", "coaching", "training", "mentoring", "exam", "coding", "stem", "study", "school", "course", "skill"],
+    "education": ["tutoring", "learning", "academy", "coaching", "training", "mentoring", "exam", "coding", "stem", "study", "school", "phonics"],
+    "health": ["healthcare", "clinic", "diagnostic", "pathology", "pharmacy", "physiotherapy", "elder", "medical", "nutrition", "wellness", "optical", "telehealth"],
+    "healthcare": ["health", "clinic", "diagnostic", "pathology", "pharmacy", "physiotherapy", "elder", "medical", "nutrition", "wellness", "optical", "telehealth"],
+    "finance": ["financial", "gst", "tax", "accounting", "bookkeeping", "wealth", "sip", "mutual", "loan", "credit", "insurance", "payroll", "cfo", "payments", "billing"],
+    "financial": ["finance", "gst", "tax", "accounting", "bookkeeping", "wealth", "sip", "mutual", "loan", "credit", "insurance", "payroll", "cfo", "payments", "billing"],
+    "coffee": ["tea", "darshini", "beverage", "cafe", "snack", "bakery"],
+    "bakery": ["cake", "bread", "cookies", "snack", "roti", "food"],
+    "coding": ["python", "ai", "tech", "stem", "robotics", "digital", "software", "web"],
+    "diagnostic": ["lab", "pathology", "blood", "phlebotomy", "clinic", "health", "medical"],
+    "tax": ["gst", "itr", "accounting", "bookkeeping", "compliance", "finance", "financial"],
+}
+
+
+def _normalize_title_signature(title: str) -> str:
+    """Produces a normalized signature for strict deduplication of similar ideas."""
+    cleaned = "".join(ch if ch.isalnum() or ch.isspace() else " " for ch in (title or "").lower())
+    stop = {"the", "and", "for", "with", "hub", "studio", "service", "centre", "center", "shop", "store", "model", "proven"}
+    tokens = [t for t in cleaned.split() if len(t) > 2 and t not in stop]
+    return " ".join(sorted(set(tokens))[:5])
+
+
+def _get_all_archetype_pool() -> List[Dict[str, Any]]:
+    """Combines all domain-specific, practical, and cross-region business models without duplicates."""
+    seen_ids = set()
+    pool: List[Dict[str, Any]] = []
+    for source_list in (EXTENDED_DOMAIN_ARCHETYPES, CROSS_REGION_PROVEN_ARCHETYPES, PRACTICAL_BUSINESS_ARCHETYPES):
+        for arch in source_list:
+            aid = arch.get("archetype_id")
+            if aid and aid not in seen_ids:
+                seen_ids.add(aid)
+                pool.append(dict(arch))
+    return pool
+
+
+# Distinct, business-model-specific regional presence map for all 15 base practical archetypes
+_PRACTICAL_REGIONAL_PRESENCE: Dict[str, Dict[str, str]] = {
+    "milk_dairy_shop": {
+        "states": "Gujarat & Punjab",
+        "cities": "Anand, Surat & Ludhiana",
+        "observation": "Organized cold-chain neighbourhood milk and fresh paneer/curd depots have dense household subscription adoption in Gujarat and Punjab dairy belts.",
+    },
+    "grocery_mini_mart": {
+        "states": "Maharashtra & Tamil Nadu",
+        "cities": "Pune, Nashik & Coimbatore",
+        "observation": "Self-selection neighbourhood mini-supermarkets pairing aisle browsing with WhatsApp local delivery operate widely across Pune and Coimbatore suburbs.",
+    },
+    "water_delivery_depot": {
+        "states": "Telangana & Andhra Pradesh",
+        "cities": "Hyderabad, Vijayawada & Visakhapatnam",
+        "observation": "Scheduled 20L RO+UV drinking water jar delivery depots serve dense apartment and clinic clusters across Hyderabad and Visakhapatnam.",
+    },
+    "tiffin_home_food": {
+        "states": "Maharashtra & Madhya Pradesh",
+        "cities": "Mumbai, Pune & Indore",
+        "observation": "Prepaid weekly and monthly home-style tiffin delivery kitchens have widespread residential and student-hostel presence in Mumbai, Pune, and Indore.",
+    },
+    "tea_coffee_snack_shop": {
+        "states": "West Bengal & Assam",
+        "cities": "Kolkata, Siliguri & Guwahati",
+        "observation": "Modern hygienic tea, filter coffee, and warm snack counters see high morning and evening repeat commuter traffic across Kolkata and Guwahati.",
+    },
+    "bakery_homemade_food": {
+        "states": "Kerala & Goa",
+        "cities": "Kochi, Kozhikode & Panaji",
+        "observation": "Preservative-free neighbourhood micro-bakeries taking same-day custom celebration cake and fresh bread orders operate widely in Kochi and Panaji.",
+    },
+    "laundry_ironing_service": {
+        "states": "Karnataka & Delhi-NCR",
+        "cities": "Bengaluru, Noida & Gurugram",
+        "observation": "Per-kilogram wash-and-fold studios with 24-hour doorstep pickup and steam ironing operate across apartment corridors in Bengaluru and Noida.",
+    },
+    "home_cleaning_service": {
+        "states": "Maharashtra & Telangana",
+        "cities": "Mumbai, Thane & Hyderabad",
+        "observation": "Equipment-equipped mobile apartment deep-cleaning and sofa/tank sanitization teams have strong recurring demand in Mumbai and Hyderabad gated communities.",
+    },
+    "tailoring_alterations": {
+        "states": "Tamil Nadu & Gujarat",
+        "cities": "Chennai, Tiruppur & Surat",
+        "observation": "Express 24-hour garment alteration and transparent rate-card stitching studios operate across apparel-hub neighbourhoods in Chennai and Surat.",
+    },
+    "salon_personal_care": {
+        "states": "Punjab & Haryana",
+        "cities": "Chandigarh, Mohali & Gurugram",
+        "observation": "Hygienic mid-segment family grooming studios with fixed combo pricing and sanitized tools operate widely across Chandigarh and Mohali.",
+    },
+    "mobile_repair_accessories": {
+        "states": "Delhi-NCR & Uttar Pradesh",
+        "cities": "Noida, Lucknow & Kanpur",
+        "observation": "Front-of-customer 30-minute screen and battery replacement workbenches with printed warranties operate near commuter hubs in Noida and Lucknow.",
+    },
+    "affordable_tutoring": {
+        "states": "Bihar & Uttar Pradesh",
+        "cities": "Patna, Lucknow & Prayagraj",
+        "observation": "Small-batch after-school academic tutoring centres focusing on Maths, Science, and weekly parent progress tracking have broad presence in Lucknow and Patna.",
+    },
+    "local_delivery_service": {
+        "states": "Karnataka & Tamil Nadu",
+        "cities": "Bengaluru, Chennai & Madurai",
+        "observation": "Zero-commission hyperlocal merchant delivery fleets serving independent pharmacies, groceries, and bakeries operate across Bengaluru and Chennai.",
+    },
+    "small_farming_produce": {
+        "states": "Himachal Pradesh & Maharashtra",
+        "cities": "Shimla, Nashik & Pune",
+        "observation": "Direct peri-urban farm-to-neighbourhood fresh produce and pre-cut vegetable depots operate around horticulture corridors in Nashik and Pune.",
+    },
+    "recycling_reusable_products": {
+        "states": "Madhya Pradesh & Kerala",
+        "cities": "Indore, Bhopal & Thiruvananthapuram",
+        "observation": "Organized dry-recyclables digital-weighing buyback centres paired with eco-refill home cleaners operate in high-segregation urban hubs like Indore and Thiruvananthapuram.",
+    },
+}
+
+_STATE_CITY_PAIRINGS: Dict[str, List[str]] = {
+    "maharashtra": ["mumbai", "pune", "nagpur", "nashik", "thane", "navi mumbai"],
+    "karnataka": ["bengaluru", "bangalore", "mysuru", "hubballi", "mangaluru", "shivamogga"],
+    "gujarat": ["ahmedabad", "surat", "rajkot", "vadodara", "anand"],
+    "tamil nadu": ["chennai", "coimbatore", "madurai", "tiruppur"],
+    "telangana": ["hyderabad", "warangal"],
+    "kerala": ["kochi", "kozhikode", "thrissur", "thiruvananthapuram"],
+    "rajasthan": ["jaipur", "udaipur", "kota"],
+    "punjab": ["chandigarh", "ludhiana", "mohali"],
+    "haryana": ["gurugram", "faridabad", "karnal"],
+    "delhi-ncr": ["delhi", "noida", "gurugram", "faridabad"],
+    "uttar pradesh": ["lucknow", "noida", "varanasi", "kanpur", "prayagraj"],
+    "madhya pradesh": ["indore", "bhopal"],
+    "andhra pradesh": ["visakhapatnam", "vijayawada", "guntur"],
+    "west bengal": ["kolkata", "siliguri"],
+    "assam": ["guwahati"],
+    "goa": ["panaji"],
+    "bihar": ["patna"],
+    "himachal pradesh": ["shimla"],
+}
+
+
+def _extract_distinct_peer_locations(
+    origin_states_str: str,
+    origin_cities_str: str,
+    target_state: str,
+    target_city: str,
+) -> Dict[str, str]:
+    """
+    Filters out the user's own selected target state/city from peer-presence lists when
+    other peer states exist, so each opportunity highlights genuinely external peer markets.
+    """
+    t_state = (target_state or "").strip().lower()
+    t_city = (target_city or "").strip().lower()
+
+    raw_states = [
+        s.strip()
+        for part in (origin_states_str or "").split(",")
+        for s in part.split("&")
+        if s.strip()
+    ]
+    raw_cities = [
+        c.strip()
+        for part in (origin_cities_str or "").split(",")
+        for c in part.split("&")
+        if c.strip()
+    ]
+
+    peer_states = [s for s in raw_states if t_state and t_state not in s.lower()]
+    if not peer_states:
+        peer_states = raw_states
+
+    target_state_cities = set(_STATE_CITY_PAIRINGS.get(t_state, []))
+    if t_city:
+        target_state_cities.add(t_city)
+
+    peer_cities = [c for c in raw_cities if c.lower() not in target_state_cities]
+    if not peer_cities:
+        peer_cities = [c for c in raw_cities if c.lower() != t_city] or raw_cities
+
+    # Keep states concise and readable
+    states_label = " & ".join(peer_states[:2]) if len(peer_states) <= 2 else ", ".join(peer_states)
+    cities_label = ", ".join(peer_cities[:3])
+    return {
+        "states": states_label,
+        "cities": cities_label,
+        "overlaps_only_target": bool(raw_states) and all(t_state in s.lower() for s in raw_states if t_state),
+    }
+
+
+def _build_idea_location_validation(
+    arch: Dict[str, Any],
+    resolved_country: str,
+    clean_state: str,
+    clean_city: str,
+    clean_area: str,
+    market_intel: Dict[str, Any],
+    enriched_snippets: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """
+    Builds individual, business-idea-specific location validation using the exact 4-tier accuracy scale:
+      - 'Proven / Established Market Presence' (ONLY when live retrieved evidence directly supports it)
+      - 'Similar Businesses Identified'        (when distinct peer states/cities are identified for this model)
+      - 'Potential Market'                     (when based on local demand indicators without external peer cities)
+      - 'Insufficient Data'                    (when location-specific evidence is unavailable)
+    """
+    four_yr = _get_four_year_window_info()
+    years_old = min(4, max(1, int(arch.get("years_old", 3))))
+    launched_year = four_yr["current_year"] - years_old
+
+    # Gather idea-specific keywords to match retrieved live sources accurately to THIS idea
+    idea_tokens = set(k.lower() for k in arch.get("keywords", []) if len(k) >= 3)
+    for word in arch.get("title_template", "").lower().split():
+        cleaned = "".join(ch for ch in word if ch.isalpha())
+        if len(cleaned) >= 4 and cleaned not in {"with", "from", "shop", "store", "studio", "service", "services", "centre", "center", "local", "neighbourhood"}:
+            idea_tokens.add(cleaned)
+
+    matched_live_sources: List[Dict[str, str]] = []
+    live_detected_states: List[str] = []
+    live_detected_cities: List[str] = []
+
+    for ev in enriched_snippets or []:
+        if not ev.get("is_live_source"):
+            continue
+        ev_blob = f"{ev.get('title', '')} {ev.get('snippet', '')}".lower()
+        # Require topical relevance to THIS specific business idea or its category
+        cat_first = (arch.get("category", "").lower().split("&")[0].strip())
+        if any(tok in ev_blob for tok in idea_tokens) or (cat_first and cat_first in ev_blob):
+            matched_live_sources.append({
+                "source_name": ev.get("source_name", ""),
+                "source_url": ev.get("source_url", ""),
+                "published_at": ev.get("published_at", ""),
+                "title": ev.get("title", ""),
+            })
+            # Extract real Indian state/city mentions present in the live article
+            for st_name, city_list in _STATE_CITY_PAIRINGS.items():
+                if st_name in ev_blob and st_name.title() not in live_detected_states:
+                    live_detected_states.append(st_name.title())
+                for ct in city_list:
+                    if ct in ev_blob and ct.title() not in live_detected_cities:
+                        live_detected_cities.append(ct.title())
+                        if st_name.title() not in live_detected_states:
+                            live_detected_states.append(st_name.title())
+        if len(matched_live_sources) >= 2:
+            break
+
+    # Resolve this specific idea's peer states & cities (filtering out target state when peers exist)
+    raw_origin_state = arch.get("origin_state", "")
+    raw_origin_cities = arch.get("origin_cities", "")
+    filtered_peers = _extract_distinct_peer_locations(
+        raw_origin_state, raw_origin_cities, clean_state, clean_city
+    )
+
+    # Merge any live article-confirmed states/cities that differ from target
+    if live_detected_states and not filtered_peers["states"]:
+        filtered_peers["states"] = " & ".join(live_detected_states[:2])
+    if live_detected_cities and not filtered_peers["cities"]:
+        filtered_peers["cities"] = ", ".join(live_detected_cities[:3])
+
+    peer_states = filtered_peers["states"]
+    peer_cities = filtered_peers["cities"]
+    has_live_corroboration = bool(market_intel.get("is_live") and matched_live_sources)
+
+    # Honest 4-tier classification (never claim 'Proven' without live source evidence)
+    if has_live_corroboration and peer_states:
+        validation_label = "Proven / Established Market Presence"
+        is_verified = True
+        badge_text = f"Proven / Established: {peer_states}"
+    elif peer_states and not filtered_peers["overlaps_only_target"]:
+        validation_label = "Similar Businesses Identified"
+        is_verified = False
+        badge_text = f"Similar presence: {peer_states}"
+    elif peer_states:
+        validation_label = "Potential Market"
+        is_verified = False
+        badge_text = f"Potential market in {clean_city}, {clean_state}"
+    else:
+        validation_label = "Insufficient Data"
+        is_verified = False
+        badge_text = "Insufficient location-specific data"
+
+    suitability_text = (
+        arch.get("adaptation_tip", "").format(area=clean_area, city=clean_city, state=clean_state)
+        if arch.get("adaptation_tip")
+        else f"Potential opportunity in {clean_area}, {clean_city} ({clean_state}) based on neighbourhood demand indicators; verify local street-level competitors before investing."
+    )
+
+    return {
+        "is_cross_region_opportunity": bool(peer_states),
+        "country": resolved_country,
+        "proven_in_state": peer_states,
+        "proven_in_cities": peer_cities,
+        "existing_presence_states": peer_states,
+        "existing_presence_cities": peer_cities,
+        "target_state": clean_state,
+        "target_city": clean_city,
+        "target_area": clean_area,
+        "years_old": years_old,
+        "launched_year": launched_year,
+        "max_allowed_age_years": 4,
+        "recency_window": four_yr["window_label"],
+        "recency_badge": f"{launched_year}–{four_yr['current_year']} format",
+        "validation_label": validation_label,
+        "evidence_status": validation_label,
+        "is_verified_evidence": is_verified,
+        "badge_label": badge_text,
+        "why_works_in_origin": arch.get("why_works_in_origin", ""),
+        "untapped_gap_in_target": arch["gap_template"].format(
+            area=clean_area, city=clean_city, state=clean_state
+        ),
+        "adaptation_tip": suitability_text,
+        "location_insight": suitability_text,
+        "supporting_sources": matched_live_sources,
+        "data_status_label": market_intel.get("data_status_label", ""),
+    }
+
+
 def _select_matching_archetypes(
     category: str,
     business_type: str,
@@ -1365,84 +1685,248 @@ def _select_matching_archetypes(
     state: str = "Karnataka",
     city: str = "Shivamogga",
     area: str = "Gandhi Nagar",
+    budget: float = 0.0,
+    cost_index_usd: float = 0.45,
+    max_results: int = DEFAULT_MAX_OPPORTUNITIES,
 ) -> List[Dict[str, Any]]:
     """
-    Selects 4 relevant business archetypes tailored to the user's selected category,
-    preferred business type, and optional skills/interests keywords.
-    Prioritizes recent (<= 4 years old from today's date) Cross-State Proven Business Ideas
-    from diverse states across the country (Gujarat, Maharashtra, Kerala, Telangana, Rajasthan,
-    Punjab, Uttar Pradesh, Andhra Pradesh, Tamil Nadu, Karnataka) that are untouched in the
-    user's selected state/city.
+    Dynamically selects up to `max_results` (default 9; targets 8–10 when available)
+    relevant, non-duplicate business archetypes driven by:
+      1. Exact selected business domain/category (never injecting off-domain food/oil ideas
+         into Education, Healthcare, or Finance searches).
+      2. User search keywords & synonyms (`skills_and_interests`).
+      3. Budget alignment, operating format, and location/state diversity.
     """
     cat_clean = (category or "").strip()
-    skills_lower = (skills_and_interests or "").lower()
+    cat_lower = cat_clean.lower()
+    skills_clean = (skills_and_interests or "").strip().lower()
 
-    # Map legacy domain names to our new global categories seamlessly
+    # Accurate mapping for both modern and legacy domain names
     legacy_map = {
-        "Food": "Food & Beverage",
-        "Retail": "Daily Needs & Grocery",
-        "Education": "Education & Tutoring",
-        "Business": "Home & Personal Services",
-        "Technology": "Repair & Local Retail",
-        "Healthcare": "Home & Personal Services",
-        "Finance": "Daily Needs & Grocery",
-        "Travel": "Logistics & Delivery",
-        "Explore for me": "Explore All Categories",
+        "food": "Food & Beverage",
+        "food and beverage": "Food & Beverage",
+        "food & beverage": "Food & Beverage",
+        "retail": "Daily Needs & Grocery",
+        "daily needs & grocery": "Daily Needs & Grocery",
+        "education": "Education & Tutoring",
+        "education & tutoring": "Education & Tutoring",
+        "healthcare": "Healthcare & Wellness",
+        "health": "Healthcare & Wellness",
+        "healthcare & wellness": "Healthcare & Wellness",
+        "finance": "Digital & B2B Services",
+        "financial services": "Digital & B2B Services",
+        "business": "Digital & B2B Services",
+        "digital & b2b services": "Digital & B2B Services",
+        "technology": "Repair & Local Retail",
+        "repair & local retail": "Repair & Local Retail",
+        "home & personal services": "Home & Personal Services",
+        "travel": "Logistics & Delivery",
+        "logistics & delivery": "Logistics & Delivery",
+        "agri & fresh produce": "Agri & Fresh Produce",
+        "sustainability & recycling": "Sustainability & Recycling",
+        "explore for me": "Explore All Categories",
+        "explore all categories": "Explore All Categories",
     }
-    mapped_cat = legacy_map.get(cat_clean, cat_clean)
+    mapped_cat = legacy_map.get(cat_lower, cat_clean)
+    is_explore_all = mapped_cat.lower() in ("explore all categories", "")
 
-    # 1. Get 3 Cross-State Proven & Untouched Business Ideas from DIFFERENT states across the country (all <= 4 years old)
-    cross_region_list = _get_cross_region_proven_archetypes_list(
-        country=country,
-        state=state,
-        city=city,
-        area=area,
-        category=mapped_cat,
-        count=3,
-    )
+    # Extract meaningful user tokens (ignoring generic filler words) + synonym expansion
+    generic_stopwords = {
+        "service", "services", "business", "businesses", "local", "small", "shop",
+        "store", "center", "centre", "hub", "studio", "idea", "ideas", "opportunity",
+        "opportunities", "near", "best", "top", "good", "new", "for", "and", "the", "with",
+    }
+    raw_tokens = [
+        tok.strip(".,!?;:'\"()-")
+        for tok in skills_clean.split()
+        if len(tok.strip(".,!?;:'\"()-")) >= 2
+        and tok.strip(".,!?;:'\"()-") not in generic_stopwords
+    ]
+    # Add domain-hint token when user selected legacy "Finance" so finance ideas rank ahead of generic IT/marketing
+    domain_hint_tokens: List[str] = []
+    if cat_lower in ("finance", "financial services"):
+        domain_hint_tokens = ["finance", "financial", "tax", "gst", "wealth", "loan", "payroll", "payments"]
+    elif cat_lower == "business":
+        domain_hint_tokens = ["b2b", "sme", "business", "marketing", "bookkeeping", "payroll"]
 
-    # 2. Pick 1 top-matching everyday neighbourhood archetype and enrich it with 4-year recency & cross-state benchmark
+    expanded_tokens = set(raw_tokens)
+    for tok in list(raw_tokens) + domain_hint_tokens:
+        for syn in _KEYWORD_SYNONYMS.get(tok, []):
+            expanded_tokens.add(syn)
+
+    state_clean = (state or "").strip().lower()
+    country_clean = (country or "India").strip()
+    all_pool = _get_all_archetype_pool()
+
     scored_candidates = []
-    for arch in PRACTICAL_BUSINESS_ARCHETYPES:
-        relevance = 0
-        if mapped_cat == "Explore All Categories" or not mapped_cat:
-            relevance += 30
-        elif arch["category"].lower() == mapped_cat.lower():
-            relevance += 60
+    for idx, arch in enumerate(all_pool):
+        arch_cat_lower = (arch.get("category") or "").strip().lower()
+        cat_match = (not is_explore_all) and (arch_cat_lower == mapped_cat.lower())
 
-        if recommend_everyday_simple and arch.get("is_everyday"):
-            relevance += 15
+        kw_list = [k.lower() for k in arch.get("keywords", [])]
+        text_blob = " ".join([
+            arch.get("title_template", ""),
+            arch.get("summary_template", ""),
+            arch.get("problem_template", ""),
+            arch.get("gap_template", ""),
+            arch.get("category", ""),
+            " ".join(kw_list),
+        ]).lower()
 
+        # Compute direct keyword score and expanded synonym score
+        direct_kw_hits = 0
+        exact_tag_hits = 0
+        for tok in raw_tokens:
+            if tok in kw_list:
+                direct_kw_hits += 2
+                exact_tag_hits += 1
+            elif tok in text_blob:
+                direct_kw_hits += 1
+
+        syn_kw_hits = 0
+        for tok in expanded_tokens:
+            if tok not in raw_tokens:
+                if tok in kw_list:
+                    syn_kw_hits += 1
+                elif len(tok) >= 4 and tok in text_blob:
+                    syn_kw_hits += 0.5
+
+        domain_hint_hits = sum(1 for dt in domain_hint_tokens if dt in kw_list or dt in text_blob)
+
+        # Strict domain filter: when a specific sector is chosen, keep items in that sector
+        # OR items whose explicit keyword tags match >=2 distinct non-generic user keywords
+        if not is_explore_all and not cat_match and exact_tag_hits < 2:
+            continue
+
+        relevance = 0.0
+        if cat_match:
+            relevance += 100.0
+        elif is_explore_all:
+            relevance += 30.0
+
+        # Strong weight for user keywords so different keywords produce meaningfully different results
+        relevance += direct_kw_hits * 38.0
+        relevance += syn_kw_hits * 12.0
+        relevance += domain_hint_hits * 18.0
+
+        # Operating format preference
         if business_type and "flexible" not in business_type.lower():
-            if business_type.lower().split("/")[0].strip() in arch["business_type"].lower():
-                relevance += 20
+            if business_type.lower().split("/")[0].strip() in arch.get("business_type", "").lower():
+                relevance += 18.0
 
-        if skills_lower:
-            blob = f"{arch['title_template']} {arch['summary_template']} {arch['category']}".lower()
-            for token in skills_lower.split():
-                if len(token) >= 3 and token in blob:
-                    relevance += 25
+        # Everyday-simple preference (soft boost, never overrides domain or keywords)
+        if recommend_everyday_simple and arch.get("is_everyday"):
+            relevance += 6.0
 
-        scored_candidates.append((relevance, arch))
+        # Budget-alignment scoring (if budget > 0)
+        if budget > 0:
+            est_local_capex_usd = float(arch.get("base_usd_capex", 8000.0)) * max(0.25, cost_index_usd)
+            # Approximate user budget in USD-equivalent using INR~84 fallback only for relative ordering
+            approx_fx = 84.0 if country_clean.lower() == "india" else 1.0
+            approx_budget_usd = float(budget) / approx_fx
+            if est_local_capex_usd <= approx_budget_usd * 1.15:
+                relevance += 10.0
+            elif est_local_capex_usd > approx_budget_usd * 3.0:
+                relevance -= 12.0
 
-    scored_candidates.sort(key=lambda x: x[0], reverse=True)
-    local_arch = dict(scored_candidates[0][1])
-    if "origin_state" not in local_arch:
-        alt_origin = "Gujarat & Maharashtra" if state.strip().lower() not in ("gujarat", "maharashtra") else "Telangana & Kerala"
-        local_arch["origin_country"] = country
-        local_arch["origin_state"] = alt_origin
-        local_arch["origin_cities"] = "Surat, Pune & Hyderabad"
-        local_arch["years_old"] = 2
-        local_arch["launched_year_offset"] = 2
-        local_arch["why_works_in_origin"] = (
-            f"Digitally-enabled neighbourhood subscription and WhatsApp-reorder models in {alt_origin} "
-            f"(launched in the last 2–4 years) achieve 35% higher customer retention than traditional walk-in shops."
-        )
-        local_arch["adaptation_tip"] = (
-            f"Launch in {area}, {city} ({state}) with prepaid monthly digital subscription passes and zero-commission doorstep delivery."
-        )
+        # Prefer cross-state regional presence models whose origin state differs from target state
+        origin_st = (arch.get("origin_state") or "").lower()
+        if origin_st and state_clean and state_clean not in origin_st:
+            relevance += 5.0
 
-    return cross_region_list + [local_arch]
+        # Slight tie-breaker from base scores so high-viability ideas float up naturally
+        base_avg = sum(arch.get("base_scores", (85, 85, 80, 85))) / 4.0
+        arch["_relevance_score"] = round(relevance, 2)
+        arch["_direct_kw_hits"] = direct_kw_hits
+        scored_candidates.append((relevance, base_avg, idx, arch))
+
+    scored_candidates.sort(key=lambda x: (-x[0], -x[1], x[2]))
+
+    # Deduplicate strictly by archetype_id and normalized title signature
+    selected: List[Dict[str, Any]] = []
+    seen_sigs = set()
+    cap = max(1, min(12, int(max_results or DEFAULT_MAX_OPPORTUNITIES)))
+
+    for _, _, _, arch in scored_candidates:
+        if len(selected) >= cap:
+            break
+        sig = _normalize_title_signature(arch.get("title_template", ""))
+        if sig in seen_sigs:
+            continue
+        seen_sigs.add(sig)
+
+        item = dict(arch)
+        # Attach each practical archetype's own unique, business-specific regional presence
+        if not item.get("origin_state"):
+            if country_clean.lower() == "india":
+                preset_presence = _PRACTICAL_REGIONAL_PRESENCE.get(item.get("archetype_id", ""))
+                if preset_presence:
+                    item["origin_country"] = "India"
+                    item["origin_state"] = preset_presence["states"]
+                    item["origin_cities"] = preset_presence["cities"]
+                    item["why_works_in_origin"] = preset_presence["observation"]
+                else:
+                    item["origin_country"] = "India"
+                    item["origin_state"] = ""
+                    item["origin_cities"] = ""
+            else:
+                item["origin_country"] = country_clean
+                item["origin_state"] = ""
+                item["origin_cities"] = ""
+            item["years_old"] = 3
+            if not item.get("adaptation_tip"):
+                item["adaptation_tip"] = (
+                    f"Evaluate local demand and tailor service pricing to residential and commercial footfall in {area}, {city} ({state})."
+                )
+        elif country_clean.lower() != "india" and item.get("origin_country", "India").lower() == "india":
+            # Map non-India country searches to realistic distinct regional peers
+            global_peer_states = {
+                "united states": [
+                    ("Texas", "Austin & Dallas"),
+                    ("Colorado", "Denver & Boulder"),
+                    ("North Carolina", "Raleigh & Charlotte"),
+                    ("Washington", "Seattle & Tacoma"),
+                    ("Georgia", "Atlanta & Savannah"),
+                    ("Massachusetts", "Boston & Cambridge"),
+                    ("Arizona", "Phoenix & Scottsdale"),
+                    ("Illinois", "Chicago & Naperville"),
+                    ("Ohio", "Columbus & Cincinnati"),
+                ],
+                "united kingdom": [
+                    ("Greater Manchester", "Manchester & Salford"),
+                    ("Scotland", "Edinburgh & Glasgow"),
+                    ("West Midlands", "Birmingham & Coventry"),
+                    ("West Yorkshire", "Leeds & Sheffield"),
+                    ("South West England", "Bristol & Bath"),
+                ],
+                "canada": [
+                    ("British Columbia", "Vancouver & Victoria"),
+                    ("Alberta", "Calgary & Edmonton"),
+                    ("Ontario", "Toronto & Ottawa"),
+                    ("Quebec", "Montreal & Quebec City"),
+                ],
+                "australia": [
+                    ("Victoria", "Melbourne & Geelong"),
+                    ("Queensland", "Brisbane & Gold Coast"),
+                    ("New South Wales", "Sydney & Parramatta"),
+                    ("Western Australia", "Perth & Fremantle"),
+                ],
+            }
+            peers = global_peer_states.get(country_clean.lower(), [])
+            if peers:
+                p_state, p_cities = peers[len(selected) % len(peers)]
+                item["origin_country"] = country_clean
+                item["origin_state"] = p_state
+                item["origin_cities"] = p_cities
+            else:
+                # Avoid fabricating peer states for unsupported countries
+                item["origin_country"] = country_clean
+                item["origin_state"] = ""
+                item["origin_cities"] = ""
+
+        selected.append(item)
+
+    return selected
 
 
 def discover_global_opportunities(
@@ -1460,14 +1944,17 @@ def discover_global_opportunities(
     recommend_everyday_simple: bool = True,
     skills_and_interests: str = "",
     allow_network: bool = True,
+    district: Optional[str] = "",
+    max_results: int = DEFAULT_MAX_OPPORTUNITIES,
 ) -> Dict[str, Any]:
     """
     Full end-to-end pipeline:
       1. Resolves country metadata, ISO code, official currency, and local cost index.
       2. Collects external market intelligence records (with caching & honest status labels).
       3. Runs pretrained VADER NLP sentiment and statistical theme extraction on the records.
-      4. Synthesizes 4 tailored, practical business opportunities with itemized budgets,
-         Low/Base/High financial scenarios, transparent 5-factor scores, risk assessments,
+      4. Synthesizes up to `max_results` (target 8–10 when available) relevant, non-duplicate
+         business opportunities with itemized budgets, Low/Base/High financial scenarios,
+         transparent 5-factor scores, location-based market-presence insights, risk assessments,
          and 30-day action plans.
     """
     country_rec = get_country_record(country)
@@ -1478,13 +1965,17 @@ def discover_global_opportunities(
 
     clean_state = (state or "Central Region").strip()
     clean_city = (city or "Main City").strip()
+    clean_district = (district or clean_city).strip()
     clean_area = (area or "Central Neighbourhood").strip()
     clean_category = (category or "Daily Needs & Grocery").strip()
 
     t_start = time.perf_counter()
     discovery_cache_payload = {
+        "engine_version": "v3.2_location_validation",
+        "max_results": int(max_results or DEFAULT_MAX_OPPORTUNITIES),
         "country_code": country_code,
         "state": clean_state.lower(),
+        "district": clean_district.lower(),
         "city": clean_city.lower(),
         "area": clean_area.lower(),
         "category": clean_category.lower(),
@@ -1512,7 +2003,7 @@ def discover_global_opportunities(
                 opp["dataSourceMetadata"]["static_prefix_hash"] = STATIC_PREFIX_HASH[:12]
         return cached_bundle
 
-    # Step 1: Collect Real-Time or Cached/Demo Market Intelligence
+    # Step 1: Collect Real-Time or Cached/Demo Market Intelligence (incorporating user keywords)
     market_intel = collect_market_intelligence(
         country=resolved_country,
         country_code=country_code,
@@ -1521,6 +2012,7 @@ def discover_global_opportunities(
         area=clean_area,
         category=clean_category,
         allow_network=allow_network,
+        keywords=skills_and_interests,
     )
 
     # Step 2: Run Separate NLP Inference Engine on Collected Records
@@ -1544,7 +2036,7 @@ def discover_global_opportunities(
         except Exception:
             converted_budget_info = None
 
-    # Step 4: Select & Build Detailed Practical Business Opportunities
+    # Step 4: Select & Build Detailed Relevant Business Opportunities (Target 8–10 when available)
     selected_archetypes = _select_matching_archetypes(
         category=clean_category,
         business_type=business_type,
@@ -1554,6 +2046,9 @@ def discover_global_opportunities(
         state=clean_state,
         city=clean_city,
         area=clean_area,
+        budget=budget,
+        cost_index_usd=cost_index_usd,
+        max_results=max_results,
     )
 
     locality_profile = market_intel["locality_context"]["profile"]
@@ -1564,37 +2059,23 @@ def discover_global_opportunities(
     opportunities: List[Dict[str, Any]] = []
     for arch in selected_archetypes:
         opp_id = f"opp-{arch['archetype_id']}-{uuid.uuid4().hex[:5]}"
-        title = arch["title_template"].format(area=clean_area, city=clean_city, state=clean_state)
-        summary = arch["summary_template"].format(area=clean_area, city=clean_city, state=clean_state)
+        raw_title = arch["title_template"].format(area=clean_area, city=clean_city, state=clean_state)
+        # Clean legacy "(Proven ... Model)" suffixes from display titles so accuracy is preserved
+        title = raw_title.split(" (Proven ")[0].strip()
+        raw_summary = arch["summary_template"].format(area=clean_area, city=clean_city, state=clean_state)
+        summary = raw_summary.split("] ", 1)[1] if raw_summary.startswith("[Cross-State") and "] " in raw_summary else raw_summary
         if skills_and_interests.strip():
-            summary += f" Adapted to your stated interest/requirement: '{skills_and_interests.strip()}'."
+            summary += f" Tailored to your interest in '{skills_and_interests.strip()}'."
 
-        cross_region_info = None
-        if arch.get("origin_state"):
-            four_yr = _get_four_year_window_info()
-            years_old = min(4, max(1, int(arch.get("years_old", 3))))
-            launched_year = four_yr["current_year"] - years_old
-            cross_region_info = {
-                "is_cross_region_opportunity": True,
-                "country": resolved_country,
-                "proven_in_state": arch["origin_state"],
-                "proven_in_cities": arch.get("origin_cities", ""),
-                "target_state": clean_state,
-                "target_city": clean_city,
-                "years_old": years_old,
-                "launched_year": launched_year,
-                "max_allowed_age_years": 4,
-                "recency_window": four_yr["window_label"],
-                "recency_badge": f"{launched_year}–{four_yr['current_year']} Wave ({years_old} Yrs Old • ≤4-Yr Rule)",
-                "badge_label": f"Proven in {arch['origin_state']} → Untouched in {clean_state}",
-                "why_works_in_origin": arch.get("why_works_in_origin", ""),
-                "untapped_gap_in_target": arch["gap_template"].format(
-                    area=clean_area, city=clean_city, state=clean_state
-                ),
-                "adaptation_tip": arch.get("adaptation_tip", "").format(
-                    area=clean_area, city=clean_city, state=clean_state
-                ),
-            }
+        cross_region_info = _build_idea_location_validation(
+            arch=arch,
+            resolved_country=resolved_country,
+            clean_state=clean_state,
+            clean_city=clean_city,
+            clean_area=clean_area,
+            market_intel=market_intel,
+            enriched_snippets=nlp_result.get("enriched_snippets") or [],
+        )
 
         # Build itemized Startup Budget & Financial Projections
         fin_bundle = build_startup_budget_and_financials(
@@ -1724,6 +2205,7 @@ def discover_global_opportunities(
             "country": resolved_country,
             "country_code": country_code,
             "state": clean_state,
+            "district": clean_district,
             "city": clean_city,
             "area": clean_area,
             "currency": resolved_currency,
@@ -1797,15 +2279,24 @@ def discover_global_opportunities(
                 else "Illustrative Planning Estimate (Demo/Cached Market Context + Local Cost Calibration)"
             ),
             "crossRegionInsight": cross_region_info,
+            "_sort_kw_hits": arch.get("_direct_kw_hits", 0),
+            "_sort_rel": arch.get("_relevance_score", 0.0),
         })
 
-    # Sort opportunities by overall score descending
-    opportunities.sort(key=lambda x: x["score"], reverse=True)
+    # Keep strongest keyword-relevant opportunities at the top, breaking ties by viability score
+    opportunities.sort(
+        key=lambda x: (x.get("_sort_kw_hits", 0), x.get("_sort_rel", 0.0), x["score"]),
+        reverse=True,
+    )
+    for opp in opportunities:
+        opp.pop("_sort_kw_hits", None)
+        opp.pop("_sort_rel", None)
 
     final_bundle = {
         "country": resolved_country,
         "country_code": country_code,
         "state": clean_state,
+        "district": clean_district,
         "city": clean_city,
         "area": clean_area,
         "category": clean_category,

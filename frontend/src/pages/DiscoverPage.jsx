@@ -1,10 +1,10 @@
 import React from 'react';
 import {
-  Cpu,
-  Radio,
-  CheckCircle2,
   AlertTriangle,
-  Sparkles,
+  Compass,
+  RotateCcw,
+  MapPin,
+  Wallet,
 } from 'lucide-react';
 import DiscoveryForm from '../components/DiscoveryForm';
 import OpportunityCard from '../components/OpportunityCard';
@@ -12,7 +12,9 @@ import OpportunityCard from '../components/OpportunityCard';
 export default function DiscoverPage({
   countries,
   categoriesData,
+  initialKeyword = '',
   onDiscover,
+  onClearResults,
   isLoading,
   error,
   discoveryResult,
@@ -21,99 +23,136 @@ export default function DiscoverPage({
   onToggleCompare,
   compareIds = [],
 }) {
-  const nlp = discoveryResult?.nlp_summary;
   const opportunities = discoveryResult?.opportunities || [];
 
+  const locationSummary = discoveryResult
+    ? [
+        discoveryResult.area,
+        discoveryResult.city,
+        discoveryResult.district && discoveryResult.district !== discoveryResult.city
+          ? `${discoveryResult.district} Dist.`
+          : null,
+        discoveryResult.state,
+        discoveryResult.country,
+      ]
+        .filter(Boolean)
+        .join(', ')
+    : '';
+
   return (
-    <div className="space-y-6">
-      {/* Guided Discovery Form */}
-      <DiscoveryForm
-        countries={countries}
-        categoriesData={categoriesData}
-        onSubmit={onDiscover}
-        isLoading={isLoading}
-      />
+    <div className="space-y-6 animate-fadeIn">
+      {/* Compact Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+            {discoveryResult && !isLoading ? 'Opportunity Results' : 'Discover Opportunities'}
+          </h1>
+          <p className="text-sm text-[var(--text-muted)] mt-0.5">
+            {discoveryResult && !isLoading
+              ? `${opportunities.length} tailored opportunities found`
+              : 'Answer a few quick questions to find local business opportunities.'}
+          </p>
+        </div>
+
+        {discoveryResult && !isLoading && onClearResults && (
+          <button
+            type="button"
+            onClick={onClearResults}
+            className="btn-pastel-secondary px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+            <span>New Search</span>
+          </button>
+        )}
+      </div>
 
       {error && (
-        <div className="glass-panel p-4 border border-red-500/30 bg-red-500/10 text-red-400 text-sm flex items-center gap-3">
-          <AlertTriangle className="w-5 h-5 text-red-400 shrink-0" />
+        <div
+          className="soft-panel p-4 text-sm flex items-center gap-3"
+          style={{
+            backgroundColor: 'var(--accent-danger-soft)',
+            borderColor: 'rgba(220, 90, 101, 0.3)',
+            color: 'var(--accent-danger)',
+          }}
+        >
+          <AlertTriangle className="w-5 h-5 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* Discovery Results Section */}
-      {discoveryResult && (
-        <div className="space-y-6">
-          {/* NLP & Market Intelligence Evidence Summary */}
-          <div className="glass-panel p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
-              <div>
-                <span className="text-xs font-semibold uppercase tracking-wider text-blue-500 flex items-center gap-1.5">
-                  <Cpu className="w-3.5 h-3.5" />
-                  Market Intelligence &amp; VADER NLP Synthesis
-                </span>
-                <h2 className="text-lg sm:text-xl font-bold text-white mt-0.5">
-                  Opportunities for {discoveryResult.area}, {discoveryResult.city},{' '}
-                  {discoveryResult.state} ({discoveryResult.country})
-                </h2>
-              </div>
+      {/* Clean Loading State */}
+      {isLoading && (
+        <div className="soft-panel p-12 max-w-xl mx-auto text-center space-y-4 animate-fadeIn">
+          <div className="w-11 h-11 border-4 border-[var(--accent-primary-soft)] border-t-[var(--accent-primary)] rounded-full animate-spin mx-auto" />
+          <div className="space-y-1">
+            <h2 className="text-lg font-bold text-[var(--text-primary)]">
+              Finding opportunities...
+            </h2>
+            <p className="text-sm text-[var(--text-muted)]">
+              Analyzing local demand, competition gaps, and startup budgets.
+            </p>
+          </div>
+        </div>
+      )}
 
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-3 py-1.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-semibold flex items-center gap-1.5">
-                  <Radio className="w-3.5 h-3.5" />
-                  {discoveryResult.data_status_label}
+      {/* Guided 5-Step Form (Shown when no active results or user clicked New Search) */}
+      {!isLoading && !discoveryResult && (
+        <DiscoveryForm
+          countries={countries}
+          categoriesData={categoriesData}
+          initialKeyword={initialKeyword}
+          onSubmit={onDiscover}
+          isLoading={isLoading}
+        />
+      )}
+
+      {/* Compact Results View */}
+      {!isLoading && discoveryResult && (
+        <div className="space-y-5 animate-fadeIn">
+          {/* Concise Context Bar */}
+          <div className="soft-panel p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm">
+              <span className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                <MapPin className="w-4 h-4 text-[var(--accent-primary)]" />
+                {locationSummary}
+              </span>
+              {discoveryResult.category && (
+                <span
+                  className="px-2.5 py-1 rounded-full text-xs font-semibold"
+                  style={{
+                    backgroundColor: 'var(--accent-primary-soft)',
+                    color: 'var(--accent-primary)',
+                  }}
+                >
+                  {discoveryResult.category}
                 </span>
-                <span className="px-3 py-1.5 rounded-md bg-slate-900 border border-slate-800 text-slate-200 text-xs font-semibold">
-                  Capital: {discoveryResult.budget_formatted}
-                  {discoveryResult.converted_budget
-                    ? ` (≈ ${discoveryResult.converted_budget.converted_formatted})`
-                    : ''}
-                </span>
-              </div>
+              )}
             </div>
 
-            {/* Observed Evidence vs AI Interpretation Split */}
-            {nlp && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="p-4 rounded-lg bg-slate-900/60 border border-slate-800 text-xs leading-relaxed text-slate-300">
-                  <div className="font-semibold text-blue-400 mb-1 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4" />
-                    Observed Market Evidence ({nlp.records_analysed} Records &bull; {nlp.date_range})
-                  </div>
-                  <p>{nlp.observed_evidence_summary}</p>
-                </div>
-
-                <div className="p-4 rounded-lg bg-slate-900/60 border border-slate-800 text-xs leading-relaxed text-slate-300">
-                  <div className="font-semibold text-indigo-400 mb-1 flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4" />
-                    NLP Theme &amp; Market Gap Synthesis ({nlp.overall_sentiment_label})
-                  </div>
-                  <p>{nlp.ai_interpretation_summary}</p>
-                </div>
-              </div>
-            )}
-
-            {/* Currency Conversion Note if active */}
-            {discoveryResult.converted_budget && (
-              <div className="p-3 rounded-lg bg-blue-500/10 border border-blue-500/25 text-xs text-blue-300">
-                <strong>Currency Conversion Applied:</strong>{' '}
-                {discoveryResult.converted_budget.explanation}
-              </div>
-            )}
+            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)] tabular-nums">
+              <Wallet className="w-4 h-4 text-[var(--accent-mint)]" />
+              <span>Budget: {discoveryResult.budget_formatted}</span>
+            </div>
           </div>
 
-          {/* Opportunities Cards Grid */}
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <h3 className="text-base font-bold text-white">
-                Recommended Business Opportunities ({opportunities.length})
+          {opportunities.length === 0 ? (
+            <div className="soft-panel p-12 text-center space-y-3">
+              <Compass className="w-8 h-8 text-[var(--accent-primary)] mx-auto" />
+              <h3 className="text-base font-bold text-[var(--text-primary)]">
+                No opportunities matched this search
               </h3>
-              <span className="text-xs text-slate-400">
-                Select <strong>View Full Report</strong> on any card to inspect itemized budgets, financial scenarios &amp; PDF export
-              </span>
+              {onClearResults && (
+                <button
+                  type="button"
+                  onClick={onClearResults}
+                  className="btn-pastel-primary px-5 py-2.5 rounded-xl text-xs font-semibold cursor-pointer"
+                >
+                  Try Another Search
+                </button>
+              )}
             </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {opportunities.map((opp) => (
                 <OpportunityCard
                   key={opp.id}
@@ -125,7 +164,7 @@ export default function DiscoverPage({
                 />
               ))}
             </div>
-          </div>
+          )}
         </div>
       )}
     </div>

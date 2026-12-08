@@ -12,11 +12,10 @@ import {
   Award,
   CheckSquare,
   ExternalLink,
-  Cpu,
-  Radio,
-  Users,
+  ChevronDown,
+  ChevronUp,
   Sparkles,
-  Info,
+  BarChart3,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -31,14 +30,33 @@ import {
 import ReportAssistantPanel from '../components/ReportAssistantPanel';
 import { downloadOpportunityPdf } from '../services/api';
 
-const chartTooltipStyle = {
-  backgroundColor: '#1e293b',
-  border: '1px solid #334155',
-  borderRadius: '8px',
-  color: '#f8fafc',
-  fontSize: '12px',
-  boxShadow: '0 4px 12px rgba(15, 23, 42, 0.25)',
-};
+function ExpandablePanel({ title, subtitle, defaultOpen = false, children }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className="soft-panel overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[var(--bg-subtle)] transition"
+      >
+        <div>
+          <div className="text-sm font-bold text-[var(--text-primary)]">{title}</div>
+          {subtitle && <div className="text-xs text-[var(--text-muted)] mt-0.5">{subtitle}</div>}
+        </div>
+        {open ? (
+          <ChevronUp className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+        ) : (
+          <ChevronDown className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+        )}
+      </button>
+      {open && (
+        <div className="px-5 pb-5 pt-3 border-t border-[var(--border-color)] animate-fadeIn">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function ReportDetailPage({
   opportunity,
@@ -46,9 +64,10 @@ export default function ReportDetailPage({
   onSaveReport,
   onToggleCompare,
   isCompared = false,
+  isDark = false,
 }) {
+  const [activeTab, setActiveTab] = useState('overview');
   const [isExportingPdf, setIsExportingPdf] = useState(false);
-  const [saveBanner, setSaveBanner] = useState('');
 
   if (!opportunity) return null;
 
@@ -57,10 +76,24 @@ export default function ReportDetailPage({
   const sc = opportunity.scoreBreakdown || {};
   const nlp = opportunity.nlpInsights || {};
   const ap = opportunity.actionPlan || {};
-  const ds = opportunity.dataSourceMetadata || {};
   const scenarios = fp.scenarios || [];
   const sixMonthData = fp.six_month_projection || [];
   const evidenceList = opportunity.evidenceSnippets || [];
+
+  const score = Number(opportunity.score || 84);
+  const radius = 24;
+  const circumference = 2 * Math.PI * radius;
+  const strokeDashoffset =
+    circumference - (Math.max(0, Math.min(100, score)) / 100) * circumference;
+
+  const chartTooltipStyle = {
+    backgroundColor: isDark ? '#22283E' : '#FFFFFF',
+    border: '1px solid var(--border-color)',
+    borderRadius: '12px',
+    color: isDark ? '#F1F4FB' : '#1E243B',
+    fontSize: '12px',
+    boxShadow: '0 8px 24px rgba(30, 36, 59, 0.12)',
+  };
 
   const handleDownloadPdf = async () => {
     setIsExportingPdf(true);
@@ -73,53 +106,47 @@ export default function ReportDetailPage({
     }
   };
 
-  const handleSave = async () => {
-    if (!onSaveReport) return;
-    await onSaveReport(opportunity);
-    setSaveBanner('Report saved to your library');
-    setTimeout(() => setSaveBanner(''), 3500);
-  };
+  const tabs = [
+    { id: 'overview', label: 'Overview & Score', icon: Sparkles },
+    { id: 'market', label: 'Market & Competition', icon: BarChart3 },
+    { id: 'financials', label: 'Financial Estimates', icon: Wallet },
+    { id: 'recommendations', label: 'Recommendations & Risks', icon: CheckSquare },
+  ];
+
+  const baseScenario = scenarios[1] || scenarios[0] || {};
 
   return (
-    <div className="space-y-6">
-      {/* Top Action Bar (Hidden when printing) */}
-      <div className="glass-panel p-4 flex flex-wrap items-center justify-between gap-3 no-print">
+    <div className="space-y-6 animate-fadeIn">
+      {/* Top Action Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 no-print">
         <button
           type="button"
           onClick={onBack}
-          className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 border border-slate-800 flex items-center gap-2 cursor-pointer transition"
+          className="btn-pastel-secondary px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer"
         >
-          <ArrowLeft className="w-4 h-4 text-blue-400" />
-          <span>Back to Opportunities</span>
+          <ArrowLeft className="w-4 h-4 text-[var(--accent-primary)]" />
+          <span>Back</span>
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
-          {saveBanner && (
-            <span className="text-xs font-semibold text-emerald-400 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25">
-              {saveBanner}
-            </span>
-          )}
-
           <button
             type="button"
-            onClick={handleSave}
-            className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 border border-slate-800 flex items-center gap-1.5 cursor-pointer transition"
+            onClick={() => onSaveReport && onSaveReport(opportunity)}
+            className="btn-pastel-secondary px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
-            <Bookmark className="w-3.5 h-3.5 text-blue-400" />
-            <span>Save Report</span>
+            <Bookmark className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+            <span>Save</span>
           </button>
 
           {onToggleCompare && (
             <button
               type="button"
               onClick={() => onToggleCompare(opportunity)}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold border flex items-center gap-1.5 cursor-pointer transition ${
-                isCompared
-                  ? 'bg-blue-600/15 border-blue-500/40 text-blue-400'
-                  : 'bg-slate-900 hover:bg-slate-800 border-slate-800 text-slate-300'
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition ${
+                isCompared ? 'btn-pastel-primary' : 'btn-pastel-secondary'
               }`}
             >
-              <GitCompare className="w-3.5 h-3.5 text-blue-400" />
+              <GitCompare className="w-3.5 h-3.5" />
               <span>{isCompared ? 'In Comparison' : 'Compare'}</span>
             </button>
           )}
@@ -127,9 +154,9 @@ export default function ReportDetailPage({
           <button
             type="button"
             onClick={() => window.print()}
-            className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 border border-slate-800 flex items-center gap-1.5 cursor-pointer transition"
+            className="btn-pastel-secondary px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
-            <Printer className="w-3.5 h-3.5 text-slate-400" />
+            <Printer className="w-3.5 h-3.5 text-[var(--text-muted)]" />
             <span>Print</span>
           </button>
 
@@ -137,610 +164,675 @@ export default function ReportDetailPage({
             type="button"
             onClick={handleDownloadPdf}
             disabled={isExportingPdf}
-            className="btn-primary-text px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm cursor-pointer transition"
+            className="btn-pastel-primary px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-white" />
-            <span className="text-white">
-              {isExportingPdf ? 'Generating PDF...' : 'Download PDF Report'}
-            </span>
+            <Download className="w-3.5 h-3.5" />
+            <span>{isExportingPdf ? 'Exporting...' : 'Download PDF'}</span>
           </button>
         </div>
       </div>
 
-      {/* Main Grid: Left 8 Cols Report Sections, Right 4 Cols Score & AI Assistant */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        <div className="xl:col-span-8 space-y-6">
-          {/* SECTION A: BUSINESS OVERVIEW */}
-          <div className="glass-panel p-6 space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-800">
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                    {opportunity.category}
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-md text-xs font-medium bg-slate-900 text-slate-300 border border-slate-800">
-                    {opportunity.business_type}
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
-                    {opportunity.confidenceLevel}
-                  </span>
-                </div>
-                <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-                  {opportunity.title}
-                </h1>
-                <div className="flex items-center gap-1.5 text-xs text-slate-400">
-                  <MapPin className="w-3.5 h-3.5 text-blue-400" />
-                  <span>
-                    {opportunity.area}, {opportunity.city}, {opportunity.state},{' '}
-                    {opportunity.country} ({opportunity.country_code}) &bull; Currency:{' '}
-                    {opportunity.currency} ({opportunity.currency_symbol})
-                  </span>
-                </div>
-              </div>
-
-              <div className="px-4 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-center shrink-0">
-                <div className="text-2xl font-bold text-emerald-400 leading-none">
-                  {opportunity.score}
-                  <span className="text-xs font-normal opacity-80">/100</span>
-                </div>
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mt-1">
-                  Viability Score
-                </div>
-              </div>
-            </div>
-
-            <p className="text-sm text-slate-200 leading-relaxed">{opportunity.summary}</p>
-
-            {opportunity.crossRegionInsight?.is_cross_region_opportunity && (
-              <div className="p-4 rounded-lg bg-amber-500/8 border border-amber-500/25 text-xs space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="font-bold text-amber-400 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    Cross-State Proven Model: {opportunity.crossRegionInsight.badge_label} (
-                    {opportunity.crossRegionInsight.proven_in_cities})
-                  </div>
-                  {opportunity.crossRegionInsight.recency_badge && (
-                    <span className="px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-800 text-[11px] font-medium">
-                      {opportunity.crossRegionInsight.recency_badge}
-                    </span>
-                  )}
-                </div>
-                <p className="text-slate-300">
-                  <strong className="text-white">
-                    Origin Market ({opportunity.crossRegionInsight.proven_in_state}):
-                  </strong>{' '}
-                  {opportunity.crossRegionInsight.why_works_in_origin}
-                </p>
-                <p className="text-slate-300">
-                  <strong className="text-blue-400">
-                    Local Adaptation ({opportunity.city}, {opportunity.state}):
-                  </strong>{' '}
-                  {opportunity.crossRegionInsight.adaptation_tip}
-                </p>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-              <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800">
-                <div className="text-xs font-semibold text-blue-400 mb-1">
-                  Strategic Suitability
-                </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  {opportunity.whyThisOpportunity}
-                </p>
-              </div>
-              <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800">
-                <div className="text-xs font-semibold text-emerald-400 mb-1 flex items-center gap-1">
-                  <Users className="w-3.5 h-3.5" />
-                  Target Customer Segments
-                </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  {opportunity.targetCustomers}
-                </p>
-              </div>
-              <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800">
-                <div className="text-xs font-semibold text-amber-400 mb-1">
-                  Customer Problem Addressed
-                </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  {opportunity.customerProblem}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* SECTION B: MARKET RESEARCH, NLP EVIDENCE & SOURCE LINKS */}
-          <div className="glass-panel p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
-              <h2 className="text-base font-bold text-white flex items-center gap-2">
-                <Cpu className="w-4 h-4 text-blue-400" />
-                B. Market Research &amp; NLP Sentiment Findings
-              </h2>
-              <span className="text-xs px-2.5 py-1 rounded-md bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center gap-1.5 font-medium">
-                <Radio className="w-3.5 h-3.5" />
-                {nlp.data_label || ds.data_status_label}
+      {/* Header Summary Card */}
+      <div className="soft-panel p-6 space-y-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className="px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                style={{
+                  backgroundColor: 'var(--accent-primary-soft)',
+                  color: 'var(--accent-primary)',
+                }}
+              >
+                {opportunity.category}
+              </span>
+              <span
+                className="px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                style={{
+                  backgroundColor: 'var(--accent-mint-soft)',
+                  color: 'var(--accent-mint)',
+                }}
+              >
+                {opportunity.business_type}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800 space-y-1.5">
-                <div className="font-semibold text-white">Estimated Demand &amp; Market Gap</div>
-                <p className="text-slate-300">
-                  <strong>Demand:</strong> {opportunity.estimatedDemand}
-                </p>
-                <p className="text-slate-300">
-                  <strong>Market Gap:</strong> {opportunity.marketGap}
-                </p>
-              </div>
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">
+              {opportunity.title}
+            </h1>
 
-              <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800 space-y-1.5">
-                <div className="font-semibold text-white">
-                  NLP Sentiment &amp; Problem-Theme Metrics
-                </div>
-                <p className="text-slate-300">
-                  <strong>Engine:</strong> {nlp.model_name}
-                </p>
-                <p className="text-slate-300">
-                  <strong>Records Analysed:</strong> {nlp.records_analysed} ({nlp.date_range}) &bull;{' '}
-                  <strong>Sentiment:</strong> {nlp.overall_sentiment_label} (
-                  {nlp.overall_sentiment_score})
-                </p>
-              </div>
+            <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+              <MapPin className="w-3.5 h-3.5 text-[var(--accent-blue)] shrink-0" />
+              <span>
+                {[opportunity.area, opportunity.city, opportunity.state, opportunity.country]
+                  .filter(Boolean)
+                  .join(', ')}
+              </span>
             </div>
+          </div>
 
-            {/* Observed Evidence vs AI Interpretation */}
-            <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800 text-xs space-y-2">
-              <div className="text-slate-200">{nlp.observed_evidence_summary}</div>
-              <div className="text-slate-300 pt-1 border-t border-slate-800/80">
-                {nlp.ai_interpretation_summary}
-              </div>
+          {/* Score Ring */}
+          <div className="soft-subpanel px-4 py-3 flex items-center gap-3 shrink-0 self-start md:self-center">
+            <div className="relative w-14 h-14 flex items-center justify-center shrink-0">
+              <svg className="w-14 h-14 -rotate-90" viewBox="0 0 56 56">
+                <circle
+                  cx="28"
+                  cy="28"
+                  r={radius}
+                  fill="none"
+                  stroke="var(--border-color)"
+                  strokeWidth="5"
+                />
+                <circle
+                  cx="28"
+                  cy="28"
+                  r={radius}
+                  fill="none"
+                  stroke={score >= 85 ? 'var(--accent-mint)' : 'var(--accent-primary)'}
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                  strokeDasharray={circumference}
+                  strokeDashoffset={strokeDashoffset}
+                  className="score-ring-circle"
+                />
+              </svg>
+              <span className="absolute text-sm font-extrabold text-[var(--text-primary)] tabular-nums">
+                {score}
+              </span>
             </div>
-
-            {/* Recurring Complaints & Problem Themes */}
-            {nlp.problem_themes && (
-              <div>
-                <div className="text-xs font-semibold text-slate-300 mb-2">
-                  Clustered Problem Themes in {opportunity.city} ({opportunity.country})
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {nlp.problem_themes.slice(0, 3).map((th) => (
-                    <div
-                      key={th.theme}
-                      className="p-3 rounded-lg bg-slate-900/60 border border-slate-800 text-xs"
-                    >
-                      <div className="font-semibold text-white">{th.theme}</div>
-                      <div className="text-blue-400 text-[11px] font-medium mt-0.5">
-                        Relevance Score: {th.relevance_score}/100
-                      </div>
-                      <div className="text-[11px] text-slate-400 mt-1">
-                        Keywords: {(th.matched_keywords || []).join(', ')}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Clickable Evidence Snippets */}
             <div>
-              <div className="text-xs font-semibold text-slate-300 mb-2">
-                Analysed Market Evidence &amp; Source Citations ({evidenceList.length})
+              <div className="text-xs font-bold text-[var(--text-primary)]">Opportunity Score</div>
+              <div className="text-xs text-[var(--accent-mint)] font-semibold">
+                {opportunity.confidenceLevel || 'Verified Fit'}
               </div>
-              <div className="space-y-2.5">
-                {evidenceList.slice(0, 5).map((ev, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                  >
-                    <div className="space-y-1">
-                      <div className="font-semibold text-white">{ev.title}</div>
-                      <p className="text-slate-400 line-clamp-2">{ev.snippet}</p>
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-                        <span className="font-semibold text-blue-400">{ev.source_name}</span>
-                        <span>&bull; Published: {ev.published_at}</span>
-                        <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300">
-                          VADER: {ev.sentiment_label} ({ev.sentiment_compound})
-                        </span>
-                      </div>
-                    </div>
-                    <a
-                      href={ev.source_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-blue-400 border border-slate-700 font-semibold flex items-center gap-1 shrink-0 self-start sm:self-center transition"
-                    >
-                      <span>Source</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* SECTION C: ITEMIZED STARTUP BUDGET BREAKDOWN */}
-          <div className="glass-panel p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
-              <div>
-                <h2 className="text-base font-bold text-white flex items-center gap-2">
-                  <Wallet className="w-4 h-4 text-emerald-500" />
-                  C. Itemized Startup Budget Breakdown ({sb.currency})
-                </h2>
-                <p className="text-xs text-slate-400 mt-0.5">{sb.cost_tier_note}</p>
-              </div>
-              <div className="text-right">
-                <div className="text-lg font-bold text-emerald-400">{sb.total_formatted}</div>
-                <div className="text-[11px] text-slate-400">
-                  vs. Available Capital: {sb.user_budget_formatted} ({sb.budget_utilization_pct}%)
-                </div>
-              </div>
-            </div>
-
-            <div className="p-3 rounded-lg bg-emerald-500/8 border border-emerald-500/25 text-xs text-emerald-300">
-              <strong>Capital Fit Assessment:</strong> {sb.budget_comparison_note}
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-slate-800 text-slate-400">
-                    <th className="py-2.5 px-3 font-semibold">Expense Category</th>
-                    <th className="py-2.5 px-3 font-semibold">Estimated Cost</th>
-                    <th className="py-2.5 px-3 font-semibold">Share</th>
-                    <th className="py-2.5 px-3 font-semibold">Requirement</th>
-                    <th className="py-2.5 px-3 font-semibold">Verification Note</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/70 text-slate-200">
-                  {(sb.items || []).map((item, i) => (
-                    <tr key={i}>
-                      <td className="py-2.5 px-3 font-semibold text-white">{item.category}</td>
-                      <td className="py-2.5 px-3 font-bold text-blue-400">{item.formatted}</td>
-                      <td className="py-2.5 px-3">{item.share_pct}%</td>
-                      <td className="py-2.5 px-3">
-                        <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
-                            item.is_optional
-                              ? 'bg-amber-500/10 text-amber-400 border-amber-500/25'
-                              : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25'
-                          }`}
-                        >
-                          {item.is_optional ? 'Optional / Deferrable' : 'Essential Core'}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-400">{item.verification_note}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* SECTION D & E: REVENUE MODEL & FINANCIAL PROJECTIONS */}
-          <div className="glass-panel p-6 space-y-5">
-            <div className="pb-3 border-b border-slate-800">
-              <h2 className="text-base font-bold text-white flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-blue-400" />
-                D &amp; E. Revenue Model &amp; Financial Projections (Low / Base / High)
-              </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
-                <strong>Monetization Model:</strong> {opportunity.businessModel}
-              </p>
-            </div>
-
-            {/* Key Projection Metrics Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-              <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800">
-                <div className="text-slate-400">Expected Monthly Revenue</div>
-                <div className="text-sm font-bold text-white mt-1">
-                  {fp.expected_monthly_revenue_range}
-                </div>
-              </div>
-              <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800">
-                <div className="text-slate-400">Est. Monthly Gross Profit</div>
-                <div className="text-sm font-bold text-blue-400 mt-1">
-                  {fp.estimated_monthly_gross_profit}
-                </div>
-              </div>
-              <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800">
-                <div className="text-slate-400">Est. Monthly Net Operating Profit</div>
-                <div className="text-sm font-bold text-emerald-400 mt-1">
-                  {fp.estimated_monthly_net_operating_profit}
-                </div>
-              </div>
-              <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800">
-                <div className="text-slate-400">Est. Monthly Operating Expenses</div>
-                <div className="text-xs font-semibold text-slate-200 mt-1">
-                  {fp.estimated_monthly_operating_expenses}
-                </div>
-              </div>
-              <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800">
-                <div className="text-slate-400">Break-Even Sales Estimate</div>
-                <div className="text-xs font-semibold text-amber-400 mt-1">
-                  {fp.break_even_estimate}
-                </div>
-              </div>
-              <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800">
-                <div className="text-slate-400">Payback &amp; Net Margin</div>
-                <div className="text-xs font-semibold text-indigo-400 mt-1">
-                  {fp.approximate_payback_period} &bull; {fp.potential_profit_margin}
-                </div>
-              </div>
-            </div>
-
-            {/* Scenario Comparison Table */}
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-slate-800 text-slate-400">
-                    <th className="py-2.5 px-3 font-semibold">Scenario</th>
-                    <th className="py-2.5 px-3 font-semibold">Monthly Revenue</th>
-                    <th className="py-2.5 px-3 font-semibold">Fixed OpEx</th>
-                    <th className="py-2.5 px-3 font-semibold">Net Operating Profit</th>
-                    <th className="py-2.5 px-3 font-semibold">Net Margin</th>
-                    <th className="py-2.5 px-3 font-semibold">Est. Payback</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/70 text-slate-200">
-                  {scenarios.map((s) => (
-                    <tr key={s.scenario_name}>
-                      <td className="py-2.5 px-3 font-semibold text-white">{s.scenario_name}</td>
-                      <td className="py-2.5 px-3">{s.monthly_revenue_formatted}</td>
-                      <td className="py-2.5 px-3">{s.monthly_operating_expenses_formatted}</td>
-                      <td className="py-2.5 px-3 font-bold text-emerald-400">
-                        {s.monthly_net_profit_formatted}
-                      </td>
-                      <td className="py-2.5 px-3">{s.net_profit_margin_pct}%</td>
-                      <td className="py-2.5 px-3 text-blue-400 font-medium">{s.payback_period_label}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* 6-Month Ramp-up Chart */}
-            {sixMonthData.length > 0 && (
-              <div className="h-60 w-full pt-2">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={sixMonthData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#334155" strokeOpacity={0.35} />
-                    <XAxis dataKey="month" stroke="#64748b" tick={{ fontSize: 11 }} />
-                    <YAxis stroke="#64748b" tick={{ fontSize: 11 }} />
-                    <Tooltip contentStyle={chartTooltipStyle} />
-                    <Legend wrapperStyle={{ fontSize: '12px' }} />
-                    <Area
-                      type="monotone"
-                      dataKey="revenue"
-                      name="Est. Monthly Revenue"
-                      stroke="#2563EB"
-                      fill="#2563EB"
-                      fillOpacity={0.14}
-                      strokeWidth={2}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="operating_costs"
-                      name="Est. Total Costs (COGS + OpEx)"
-                      stroke="#D97706"
-                      fill="#D97706"
-                      fillOpacity={0.1}
-                      strokeWidth={2}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="net_profit"
-                      name="Est. Net Operating Profit"
-                      stroke="#16A34A"
-                      fill="#16A34A"
-                      fillOpacity={0.18}
-                      strokeWidth={2}
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-
-            {/* Assumptions, Formulas & Disclaimer */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800 space-y-1">
-                <div className="font-semibold text-slate-200">Documented Financial Formulas</div>
-                {(fp.formulas_used || []).map((f, i) => (
-                  <div key={i} className="text-slate-400">
-                    &bull; {f}
-                  </div>
-                ))}
-              </div>
-              <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800 space-y-1">
-                <div className="font-semibold text-slate-200">Operating Assumptions</div>
-                {(fp.assumptions || []).map((a, i) => (
-                  <div key={i} className="text-slate-400">
-                    &bull; {a}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="p-3 rounded-lg bg-amber-500/8 border border-amber-500/25 text-[11px] text-amber-300">
-              {fp.disclaimer}
-            </div>
-          </div>
-
-          {/* SECTION F & G: COMPETITION, DIFFERENTIATION & RISK ASSESSMENT */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div className="glass-panel p-5 space-y-3">
-              <h2 className="text-sm font-bold text-white">
-                F. Competition &amp; Differentiation Strategy
-              </h2>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                {opportunity.competitorContext}
-              </p>
-              <div className="text-xs space-y-1">
-                <div className="font-semibold text-emerald-400">Local Differentiation Levers:</div>
-                {(opportunity.differentiationStrategies || []).map((d, idx) => (
-                  <div key={idx} className="text-slate-300">
-                    &bull; {d}
-                  </div>
-                ))}
-              </div>
-              <div className="text-xs text-slate-300 pt-2 border-t border-slate-800">
-                <strong>Pricing &amp; Service Strategy:</strong>{' '}
-                {opportunity.pricingAndServiceStrategy}
-              </div>
-            </div>
-
-            <div className="glass-panel p-5 space-y-3">
-              <h2 className="text-sm font-bold text-white flex items-center gap-1.5">
-                <ShieldAlert className="w-4 h-4 text-amber-400" />
-                G. Risk Assessment &amp; Mitigation
-              </h2>
-              <div className="space-y-2.5">
-                {(opportunity.riskAssessment || []).map((r, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3 rounded-lg bg-slate-900/60 border border-slate-800 text-xs"
-                  >
-                    <div className="flex items-center justify-between font-semibold text-white">
-                      <span>{r.category}</span>
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/25">
-                        {r.severity} Risk
-                      </span>
-                    </div>
-                    <p className="text-slate-400 mt-1">{r.description}</p>
-                    <p className="text-emerald-400 mt-1">
-                      <strong>Mitigation:</strong> {r.mitigation}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* SECTION I: 30-DAY ACTION PLAN & VALIDATION CHECKLIST */}
-          <div className="glass-panel p-6 space-y-4">
-            <h2 className="text-base font-bold text-white flex items-center gap-2">
-              <CheckSquare className="w-4 h-4 text-emerald-500" />
-              I. Action Plan, Equipment, Suppliers &amp; First 30 Days
-            </h2>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800 space-y-1.5">
-                <div className="font-semibold text-blue-400">Core Equipment &amp; Resources</div>
-                {(ap.basic_equipment_and_resources || []).map((eq, i) => (
-                  <div key={i} className="text-slate-300">
-                    &bull; {eq}
-                  </div>
-                ))}
-              </div>
-              <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800 space-y-1.5">
-                <div className="font-semibold text-emerald-400">
-                  Suppliers, Sourcing &amp; Licensing
-                </div>
-                {(ap.potential_suppliers_or_sourcing || []).map((sp, i) => (
-                  <div key={i} className="text-slate-300">
-                    &bull; <strong>Supplier:</strong> {sp}
-                  </div>
-                ))}
-                {(ap.licences_to_investigate || []).map((lc, i) => (
-                  <div key={i} className="text-amber-400">
-                    &bull; <strong>Licence:</strong> {lc}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-              {(ap.first_30_day_plan || []).map((w, i) => (
-                <div key={i} className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800">
-                  <div className="font-semibold text-blue-400">{w.week}</div>
-                  <p className="text-slate-300 mt-1 leading-relaxed">{w.focus}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800 text-xs space-y-1">
-              <div className="font-semibold text-white">
-                Pre-Investment Field Validation Checklist:
-              </div>
-              {(ap.validation_questions || []).map((vq, i) => (
-                <div key={i} className="text-slate-300">
-                  {i + 1}. {vq}
-                </div>
-              ))}
             </div>
           </div>
         </div>
 
-        {/* Right 4 Columns: SECTION H (Transparent Score Breakdown) + AI Report Assistant */}
-        <div className="xl:col-span-4 space-y-6">
-          {/* SECTION H: TRANSPARENT 5-FACTOR OPPORTUNITY SCORE */}
-          <div className="glass-panel p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div>
-                <h2 className="text-sm font-bold text-white flex items-center gap-1.5">
-                  <Award className="w-4 h-4 text-emerald-500" />
-                  H. Viability Score Breakdown
-                </h2>
-                <p className="text-[11px] text-slate-400">
-                  5-factor weighted model
+        {/* 4 Essential Snapshot Numbers */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1 tabular-nums">
+          <div className="soft-subpanel p-3.5">
+            <div className="text-[11px] text-[var(--text-muted)]">Startup Investment</div>
+            <div className="text-sm sm:text-base font-bold text-[var(--text-primary)] mt-0.5">
+              {sb.total_formatted || '—'}
+            </div>
+          </div>
+          <div className="soft-subpanel p-3.5">
+            <div className="text-[11px] text-[var(--text-muted)]">Est. Monthly Revenue</div>
+            <div className="text-sm sm:text-base font-bold text-[var(--accent-blue)] mt-0.5">
+              {baseScenario.monthly_revenue_formatted || fp.expected_monthly_revenue_range || '—'}
+            </div>
+          </div>
+          <div className="soft-subpanel p-3.5">
+            <div className="text-[11px] text-[var(--text-muted)]">Est. Monthly Profit</div>
+            <div className="text-sm sm:text-base font-bold text-[var(--accent-mint)] mt-0.5">
+              {baseScenario.monthly_net_profit_formatted ||
+                fp.estimated_monthly_net_operating_profit ||
+                '—'}
+            </div>
+          </div>
+          <div className="soft-subpanel p-3.5">
+            <div className="text-[11px] text-[var(--text-muted)]">Payback Period</div>
+            <div className="text-sm sm:text-base font-bold text-[var(--text-primary)] mt-0.5">
+              {baseScenario.payback_period_label || fp.approximate_payback_period || '—'}
+            </div>
+          </div>
+        </div>
+
+        {/* Clean Tab Bar */}
+        <div className="flex flex-wrap gap-2 pt-3 border-t border-[var(--border-color)] no-print">
+          {tabs.map((t) => {
+            const Icon = t.icon;
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition cursor-pointer ${
+                  active ? 'btn-pastel-primary' : 'btn-pastel-secondary'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Main Content + Assistant Rail */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <div className="xl:col-span-8 space-y-4">
+          {/* ==================== TAB 1: OVERVIEW & SCORE ==================== */}
+          {activeTab === 'overview' && (
+            <div className="space-y-4 animate-fadeIn">
+              {/* Business Overview */}
+              <div className="soft-panel p-6 space-y-4">
+                <h2 className="text-base font-bold text-[var(--text-primary)]">Business Overview</h2>
+                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                  {opportunity.summary}
                 </p>
-              </div>
-              <span className="text-lg font-bold text-emerald-400">
-                {opportunity.score}/100
-              </span>
-            </div>
 
-            <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-mono text-blue-400">
-              {sc.formula}
-            </div>
-
-            <div className="space-y-3">
-              {(sc.factors || []).map((f) => (
-                <div
-                  key={f.key}
-                  className="p-3 rounded-lg bg-slate-900/60 border border-slate-800 text-xs"
-                >
-                  <div className="flex items-center justify-between font-semibold text-white mb-1.5">
-                    <span>
-                      {f.name} ({f.weight_pct}%)
-                    </span>
-                    <span className="text-blue-400">
-                      {f.score}/100 &rarr; +{f.weighted_points} pts
-                    </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="soft-subpanel p-3.5 space-y-1">
+                    <div className="text-xs font-bold text-[var(--accent-primary)]">
+                      Why Recommended
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                      {opportunity.whyThisOpportunity}
+                    </p>
                   </div>
-                  <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden mb-1.5">
-                    <div
-                      className="h-full bg-blue-600 rounded-full"
-                      style={{ width: `${f.score}%` }}
-                    />
+                  <div className="soft-subpanel p-3.5 space-y-1">
+                    <div className="text-xs font-bold text-[var(--accent-mint)]">
+                      Target Customers
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                      {opportunity.targetCustomers}
+                    </p>
                   </div>
-                  <p className="text-[11px] text-slate-400">{f.explanation}</p>
+                  <div className="soft-subpanel p-3.5 space-y-1">
+                    <div className="text-xs font-bold text-[var(--accent-amber)]">
+                      Customer Need
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                      {opportunity.customerProblem}
+                    </p>
+                  </div>
                 </div>
-              ))}
+              </div>
+
+              {/* Location-Based Market Presence & Validation */}
+              {(() => {
+                const cri = opportunity.crossRegionInsight || {};
+                const validationLabel =
+                  cri.validation_label ||
+                  cri.evidence_status ||
+                  (cri.existing_presence_states || cri.proven_in_state
+                    ? 'Similar Businesses Identified'
+                    : 'Insufficient Data');
+                const presenceStates = cri.existing_presence_states || cri.proven_in_state || '';
+                const presenceCities = cri.existing_presence_cities || cri.proven_in_cities || '';
+                const isProven = validationLabel === 'Proven / Established Market Presence';
+                const isSimilar = validationLabel === 'Similar Businesses Identified';
+                const isPotential = validationLabel === 'Potential Market';
+                const badgeStyle = isProven
+                  ? { backgroundColor: 'var(--accent-mint-soft)', color: 'var(--accent-mint)' }
+                  : isSimilar
+                  ? { backgroundColor: 'var(--accent-primary-soft)', color: 'var(--accent-primary)' }
+                  : isPotential
+                  ? { backgroundColor: 'var(--accent-blue-soft)', color: 'var(--accent-blue)' }
+                  : { backgroundColor: 'var(--bg-subtle)', color: 'var(--text-muted)' };
+
+                return (
+                  <ExpandablePanel
+                    title="Location-Based Market Validation & Existing Presence"
+                    subtitle={
+                      presenceStates
+                        ? `${validationLabel} — ${presenceStates}${presenceCities ? ` (${presenceCities})` : ''}`
+                        : validationLabel
+                    }
+                    defaultOpen={true}
+                  >
+                    <div className="space-y-3 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          className="px-3 py-1 rounded-full font-bold text-[11px]"
+                          style={badgeStyle}
+                        >
+                          {validationLabel}
+                        </span>
+                        {cri.data_status_label && (
+                          <span className="text-[11px] text-[var(--text-muted)]">
+                            {cri.data_status_label}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="soft-subpanel p-3.5 space-y-1">
+                          <div className="font-bold text-[var(--accent-primary)]">
+                            {isProven
+                              ? 'Proven / Established Market Presence'
+                              : 'Existing Market Presence'}
+                          </div>
+                          {presenceStates ? (
+                            <>
+                              <div className="text-[var(--text-primary)] font-semibold">
+                                {presenceStates}
+                              </div>
+                              {presenceCities && (
+                                <div className="text-[var(--text-muted)]">
+                                  Cities: {presenceCities}
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <div className="text-[var(--text-muted)]">
+                              Insufficient location-specific data for external peer regions.
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="soft-subpanel p-3.5 space-y-1">
+                          <div className="font-bold text-[var(--accent-mint)]">
+                            Target Location
+                          </div>
+                          <div className="text-[var(--text-primary)] font-semibold">
+                            {opportunity.area}, {opportunity.city}, {opportunity.state}
+                          </div>
+                          <div className="text-[var(--text-muted)]">{opportunity.country}</div>
+                        </div>
+                      </div>
+
+                      {cri.why_works_in_origin && (
+                        <div className="soft-subpanel p-3.5 space-y-1">
+                          <div className="font-bold text-[var(--text-primary)]">
+                            Market Presence Observation
+                          </div>
+                          <p className="text-[var(--text-secondary)] leading-relaxed">
+                            {cri.why_works_in_origin}
+                          </p>
+                        </div>
+                      )}
+
+                      {(cri.location_insight || cri.adaptation_tip) && (
+                        <div className="soft-subpanel p-3.5 space-y-1">
+                          <div className="font-bold text-[var(--accent-blue)]">
+                            Location Suitability for {opportunity.city}, {opportunity.state}
+                          </div>
+                          <p className="text-[var(--text-secondary)] leading-relaxed">
+                            {cri.location_insight || cri.adaptation_tip}
+                          </p>
+                        </div>
+                      )}
+
+                      {(cri.supporting_sources || []).length > 0 ? (
+                        <div className="space-y-1.5 pt-1">
+                          <div className="text-[11px] font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                            Supporting Market Sources
+                          </div>
+                          {cri.supporting_sources.map((src, idx) => (
+                            <div
+                              key={idx}
+                              className="soft-subpanel px-3 py-2 flex items-center justify-between gap-2"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-semibold text-[var(--text-primary)] truncate">
+                                  {src.title || src.source_name}
+                                </div>
+                                <div className="text-[11px] text-[var(--text-muted)]">
+                                  {src.source_name}
+                                  {src.published_at ? ` • ${src.published_at}` : ''}
+                                </div>
+                              </div>
+                              {src.source_url && (
+                                <a
+                                  href={src.source_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[var(--accent-blue)] hover:underline font-semibold shrink-0 flex items-center gap-1"
+                                >
+                                  <span>Source</span>
+                                  <ExternalLink className="w-3 h-3" />
+                                </a>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-[11px] text-[var(--text-muted)]">
+                          Note: No live external article directly verified this specific locality;
+                          verify street-level competitors in {opportunity.area}, {opportunity.city}{' '}
+                          before investing.
+                        </div>
+                      )}
+                    </div>
+                  </ExpandablePanel>
+                );
+              })()}
+
+              {/* Opportunity Score Breakdown */}
+              <ExpandablePanel
+                title="Opportunity Score Breakdown"
+                subtitle={`Weighted 5-factor score: ${score}/100`}
+                defaultOpen={true}
+              >
+                <div className="space-y-3">
+                  {(sc.factors || []).map((f) => (
+                    <div key={f.key} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs font-semibold">
+                        <span className="text-[var(--text-primary)]">
+                          {f.name} ({f.weight_pct}%)
+                        </span>
+                        <span className="text-[var(--accent-primary)] tabular-nums">
+                          {f.score}/100
+                        </span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+                        <div
+                          className="h-full rounded-full progress-fill"
+                          style={{
+                            width: `${f.score}%`,
+                            backgroundColor:
+                              f.score >= 85 ? 'var(--accent-mint)' : 'var(--accent-primary)',
+                          }}
+                        />
+                      </div>
+                      <p className="text-xs text-[var(--text-muted)]">{f.explanation}</p>
+                    </div>
+                  ))}
+                </div>
+              </ExpandablePanel>
+
+              {/* Growth Potential & Budget Feasibility */}
+              <ExpandablePanel
+                title="Growth Potential & Budget Feasibility"
+                subtitle={sb.within_budget ? 'Fits within your target budget' : 'Modular investment fit'}
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div className="soft-subpanel p-3.5 space-y-1">
+                    <div className="font-bold text-[var(--text-primary)]">Budget Feasibility</div>
+                    <p className="text-[var(--text-secondary)] leading-relaxed">
+                      {sb.budget_comparison_note}
+                    </p>
+                  </div>
+                  <div className="soft-subpanel p-3.5 space-y-1">
+                    <div className="font-bold text-[var(--text-primary)]">Growth &amp; Revenue Model</div>
+                    <p className="text-[var(--text-secondary)] leading-relaxed">
+                      {opportunity.businessModel}
+                    </p>
+                  </div>
+                </div>
+              </ExpandablePanel>
             </div>
+          )}
 
-            <p className="text-[11px] text-slate-400 italic">{sc.methodology_note}</p>
-          </div>
+          {/* ==================== TAB 2: MARKET & COMPETITION ==================== */}
+          {activeTab === 'market' && (
+            <div className="space-y-4 animate-fadeIn">
+              <div className="soft-panel p-6 space-y-4">
+                <h2 className="text-base font-bold text-[var(--text-primary)]">
+                  Market Demand &amp; Competition Gap
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div className="soft-subpanel p-4 space-y-1.5">
+                    <div className="font-bold text-[var(--accent-blue)]">Market Demand</div>
+                    <p className="text-[var(--text-secondary)] leading-relaxed">
+                      {opportunity.estimatedDemand}
+                    </p>
+                  </div>
+                  <div className="soft-subpanel p-4 space-y-1.5">
+                    <div className="font-bold text-[var(--accent-mint)]">Competition &amp; Market Gap</div>
+                    <p className="text-[var(--text-secondary)] leading-relaxed">
+                      {opportunity.marketGap}
+                    </p>
+                  </div>
+                </div>
 
-          {/* Interactive Report Assistant Panel */}
+                {opportunity.competitorContext && (
+                  <div className="soft-subpanel p-4 text-xs text-[var(--text-secondary)] leading-relaxed">
+                    <strong className="text-[var(--text-primary)]">Competition Context: </strong>
+                    {opportunity.competitorContext}
+                  </div>
+                )}
+              </div>
+
+              <ExpandablePanel
+                title="Consumer Insights & Problem Themes"
+                subtitle={`${nlp.records_analysed || 0} market records analysed • Sentiment: ${nlp.overall_sentiment_label || 'Balanced'}`}
+                defaultOpen={true}
+              >
+                <div className="space-y-3 text-xs">
+                  {nlp.observed_evidence_summary && (
+                    <p className="text-[var(--text-secondary)] leading-relaxed">
+                      {nlp.observed_evidence_summary}
+                    </p>
+                  )}
+                  {(nlp.problem_themes || []).length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                      {nlp.problem_themes.slice(0, 3).map((th) => (
+                        <div key={th.theme} className="soft-subpanel p-3 space-y-1">
+                          <div className="font-bold text-[var(--text-primary)]">{th.theme}</div>
+                          <div className="text-[var(--accent-primary)] font-semibold tabular-nums">
+                            Relevance: {th.relevance_score}/100
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </ExpandablePanel>
+
+              {evidenceList.length > 0 && (
+                <ExpandablePanel
+                  title={`Market Evidence Sources (${evidenceList.length})`}
+                  subtitle="View supporting articles and publication sources"
+                >
+                  <div className="space-y-2.5">
+                    {evidenceList.slice(0, 5).map((ev, idx) => (
+                      <div
+                        key={idx}
+                        className="soft-subpanel p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <div className="font-semibold text-[var(--text-primary)]">{ev.title}</div>
+                          <div className="text-[11px] text-[var(--text-muted)]">
+                            {ev.source_name} &bull; {ev.published_at}
+                          </div>
+                        </div>
+                        <a
+                          href={ev.source_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn-pastel-secondary px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 shrink-0 self-start sm:self-center"
+                        >
+                          <span>Source</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                </ExpandablePanel>
+              )}
+            </div>
+          )}
+
+          {/* ==================== TAB 3: FINANCIAL ESTIMATES ==================== */}
+          {activeTab === 'financials' && (
+            <div className="space-y-4 animate-fadeIn">
+              {/* Scenarios & 6-Month Ramp Chart */}
+              <div className="soft-panel p-6 space-y-5">
+                <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4 text-[var(--accent-mint)]" />
+                  Financial Estimates (Low / Base / High)
+                </h2>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs tabular-nums">
+                    <thead>
+                      <tr className="border-b border-[var(--border-color)] text-[var(--text-muted)]">
+                        <th className="py-2.5 px-3 font-semibold">Scenario</th>
+                        <th className="py-2.5 px-3 font-semibold">Monthly Revenue</th>
+                        <th className="py-2.5 px-3 font-semibold">Operating Costs</th>
+                        <th className="py-2.5 px-3 font-semibold">Net Profit</th>
+                        <th className="py-2.5 px-3 font-semibold">Payback</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border-color)] text-[var(--text-primary)]">
+                      {scenarios.map((s) => (
+                        <tr key={s.scenario_name}>
+                          <td className="py-2.5 px-3 font-semibold">{s.scenario_name}</td>
+                          <td className="py-2.5 px-3">{s.monthly_revenue_formatted}</td>
+                          <td className="py-2.5 px-3">{s.monthly_operating_expenses_formatted}</td>
+                          <td className="py-2.5 px-3 font-bold text-[var(--accent-mint)]">
+                            {s.monthly_net_profit_formatted}
+                          </td>
+                          <td className="py-2.5 px-3 text-[var(--accent-primary)] font-semibold">
+                            {s.payback_period_label}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {sixMonthData.length > 0 && (
+                  <div className="h-60 w-full pt-2">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={sixMonthData}>
+                        <CartesianGrid
+                          strokeDasharray="3 3"
+                          stroke={isDark ? '#334155' : '#CBD5E1'}
+                          strokeOpacity={0.5}
+                        />
+                        <XAxis dataKey="month" stroke={isDark ? '#93A1C2' : '#64748B'} tick={{ fontSize: 11 }} />
+                        <YAxis stroke={isDark ? '#93A1C2' : '#64748B'} tick={{ fontSize: 11 }} />
+                        <Tooltip contentStyle={chartTooltipStyle} />
+                        <Legend wrapperStyle={{ fontSize: '12px' }} />
+                        <Area
+                          type="monotone"
+                          dataKey="revenue"
+                          name="Monthly Revenue"
+                          stroke="#5B9BF8"
+                          fill="#5B9BF8"
+                          fillOpacity={0.18}
+                          strokeWidth={2}
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="net_profit"
+                          name="Net Profit"
+                          stroke="#2BA67D"
+                          fill="#2BA67D"
+                          fillOpacity={0.24}
+                          strokeWidth={2}
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+              </div>
+
+              {/* Itemized Startup Budget */}
+              <ExpandablePanel
+                title={`Itemized Startup Budget (${sb.total_formatted || sb.currency})`}
+                subtitle={`${(sb.items || []).length} cost components • ${sb.budget_utilization_pct || 0}% of target budget`}
+                defaultOpen={true}
+              >
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs tabular-nums">
+                    <thead>
+                      <tr className="border-b border-[var(--border-color)] text-[var(--text-muted)]">
+                        <th className="py-2 px-3 font-semibold">Category</th>
+                        <th className="py-2 px-3 font-semibold">Cost</th>
+                        <th className="py-2 px-3 font-semibold">Share</th>
+                        <th className="py-2 px-3 font-semibold">Priority</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border-color)] text-[var(--text-primary)]">
+                      {(sb.items || []).map((item, i) => (
+                        <tr key={i}>
+                          <td className="py-2.5 px-3 font-semibold">{item.category}</td>
+                          <td className="py-2.5 px-3 font-bold text-[var(--accent-primary)]">
+                            {item.formatted}
+                          </td>
+                          <td className="py-2.5 px-3">{item.share_pct}%</td>
+                          <td className="py-2.5 px-3 text-[var(--text-muted)]">
+                            {item.is_optional ? 'Optional' : 'Essential'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </ExpandablePanel>
+
+              {fp.disclaimer && (
+                <ExpandablePanel title="Assumptions & Financial Notes">
+                  <div className="space-y-2 text-xs text-[var(--text-secondary)]">
+                    {(fp.assumptions || []).map((a, i) => (
+                      <div key={i}>&bull; {a}</div>
+                    ))}
+                    <p className="pt-2 text-[11px] text-[var(--accent-amber)]">{fp.disclaimer}</p>
+                  </div>
+                </ExpandablePanel>
+              )}
+            </div>
+          )}
+
+          {/* ==================== TAB 4: RECOMMENDATIONS & RISKS ==================== */}
+          {activeTab === 'recommendations' && (
+            <div className="space-y-4 animate-fadeIn">
+              <div className="soft-panel p-6 space-y-4">
+                <h2 className="text-base font-bold text-[var(--text-primary)]">
+                  First 30-Day Launch Recommendations
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  {(ap.first_30_day_plan || []).map((w, i) => (
+                    <div key={i} className="soft-subpanel p-3.5 space-y-1">
+                      <div className="font-bold text-[var(--accent-primary)]">{w.week}</div>
+                      <p className="text-[var(--text-secondary)] leading-relaxed">{w.focus}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <ExpandablePanel
+                title="Differentiation, Equipment & Licences"
+                subtitle="Key setup resources and competitive levers"
+                defaultOpen={true}
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div className="soft-subpanel p-3.5 space-y-1.5">
+                    <div className="font-bold text-[var(--accent-blue)]">Core Equipment</div>
+                    {(ap.basic_equipment_and_resources || []).map((eq, i) => (
+                      <div key={i} className="text-[var(--text-secondary)]">&bull; {eq}</div>
+                    ))}
+                  </div>
+                  <div className="soft-subpanel p-3.5 space-y-1.5">
+                    <div className="font-bold text-[var(--accent-mint)]">Suppliers &amp; Licences</div>
+                    {(ap.potential_suppliers_or_sourcing || []).map((sp, i) => (
+                      <div key={i} className="text-[var(--text-secondary)]">&bull; {sp}</div>
+                    ))}
+                    {(ap.licences_to_investigate || []).map((lc, i) => (
+                      <div key={i} className="text-[var(--accent-amber)]">&bull; {lc}</div>
+                    ))}
+                  </div>
+                </div>
+              </ExpandablePanel>
+
+              <ExpandablePanel
+                title="Risk Assessment & Mitigation"
+                subtitle={`${(opportunity.riskAssessment || []).length} key operational risks identified`}
+              >
+                <div className="space-y-2.5">
+                  {(opportunity.riskAssessment || []).map((r, idx) => (
+                    <div key={idx} className="soft-subpanel p-3.5 text-xs space-y-1">
+                      <div className="flex items-center justify-between font-bold text-[var(--text-primary)]">
+                        <span className="flex items-center gap-1.5">
+                          <ShieldAlert className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
+                          {r.category}
+                        </span>
+                        <span className="text-[11px] text-[var(--accent-amber)]">
+                          {r.severity} Risk
+                        </span>
+                      </div>
+                      <p className="text-[var(--text-muted)]">{r.description}</p>
+                      <p className="text-[var(--accent-mint)]">
+                        <strong>Mitigation:</strong> {r.mitigation}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </ExpandablePanel>
+            </div>
+          )}
+        </div>
+
+        {/* Right Column: Interactive Report Assistant */}
+        <div className="xl:col-span-4 space-y-4">
           <ReportAssistantPanel opportunity={opportunity} />
-
-          {/* Data Source Metadata Card */}
-          <div className="glass-panel p-5 space-y-2 text-xs">
-            <div className="font-semibold text-white flex items-center gap-1.5">
-              <Info className="w-4 h-4 text-blue-400" />
-              Data Sources &amp; Coverage Metadata
-            </div>
-            <div className="text-slate-300">
-              <strong>Source:</strong> {ds.market_data_source}
-            </div>
-            <div className="text-slate-300">
-              <strong>Status:</strong> {ds.data_status_label}
-            </div>
-            <div className="text-slate-300">
-              <strong>Coverage:</strong> {ds.geographical_coverage}
-            </div>
-            <div className="text-slate-400 text-[11px] leading-relaxed">{ds.coverage_note}</div>
-          </div>
         </div>
       </div>
     </div>

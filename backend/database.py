@@ -155,6 +155,7 @@ def init_db() -> None:
                 text("""
                 CREATE TABLE IF NOT EXISTS users (
                     id SERIAL PRIMARY KEY,
+                    full_name TEXT DEFAULT '',
                     email TEXT UNIQUE NOT NULL,
                     password_hash TEXT,
                     password_salt TEXT,
@@ -168,6 +169,7 @@ def init_db() -> None:
                 );
                 """)
             )
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name TEXT DEFAULT '';"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS idx_users_session_token ON users(session_token);"))
 
@@ -181,6 +183,7 @@ def init_db() -> None:
                     country TEXT DEFAULT 'India',
                     country_code TEXT DEFAULT 'IN',
                     state TEXT DEFAULT 'Karnataka',
+                    district TEXT DEFAULT '',
                     city TEXT NOT NULL,
                     area TEXT NOT NULL,
                     domain TEXT NOT NULL,
@@ -197,6 +200,7 @@ def init_db() -> None:
                 """)
             )
             conn.execute(text("ALTER TABLE search_history ADD COLUMN IF NOT EXISTS user_id INTEGER REFERENCES users(id) ON DELETE SET NULL;"))
+            conn.execute(text("ALTER TABLE search_history ADD COLUMN IF NOT EXISTS district TEXT DEFAULT '';"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS idx_search_history_user_id ON search_history(user_id);"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS idx_search_history_user_email ON search_history(user_email);"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS idx_search_history_created_at ON search_history(created_at DESC);"))
@@ -308,6 +312,7 @@ def init_db() -> None:
             )
             user_cols = [r[1] for r in conn.execute(text("PRAGMA table_info(users);")).fetchall()]
             for col_name, col_def in [
+                ("full_name", "TEXT DEFAULT ''"),
                 ("password_hash", "TEXT"),
                 ("password_salt", "TEXT"),
                 ("otp_code", "TEXT"),
@@ -329,6 +334,7 @@ def init_db() -> None:
                     country TEXT DEFAULT 'India',
                     country_code TEXT DEFAULT 'IN',
                     state TEXT DEFAULT 'Karnataka',
+                    district TEXT DEFAULT '',
                     city TEXT NOT NULL,
                     area TEXT NOT NULL,
                     domain TEXT NOT NULL,
@@ -350,6 +356,7 @@ def init_db() -> None:
                 ("country", "TEXT DEFAULT 'India'"),
                 ("country_code", "TEXT DEFAULT 'IN'"),
                 ("state", "TEXT DEFAULT 'Karnataka'"),
+                ("district", "TEXT DEFAULT ''"),
                 ("currency", "TEXT DEFAULT 'INR'"),
                 ("budget", "REAL DEFAULT 0"),
                 ("experience_level", "TEXT DEFAULT 'Beginner'"),
@@ -566,19 +573,27 @@ def verify_password_hash(password: str, stored_hash: str, stored_salt: Optional[
 
 
 def authenticate_or_register_user_password(
-    email: str, password: str, mode: str = "auto"
+    email: str,
+    password: str,
+    mode: str = "login",
+    full_name: str = "",
 ) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
     """
     Authenticates an existing user with their PBKDF2-HMAC-SHA256 hashed password
-    or registers/sets the hashed password for a new account.
+    or registers a new account.
     Modes:
-      - 'login': signs in existing user (or sets password if user row has no password yet)
-      - 'register': creates new user with hashed password (fails if email already has a password)
+      - 'register': creates new user with full_name + hashed password (fails if email already has a password)
+      - 'login': verifies email & password of existing user (fails if account not registered or password wrong)
       - 'auto': verifies password if account has one, otherwise creates account & hashes password
     """
     clean_email = email.strip().lower()
+    clean_name = (full_name or "").strip()
     if len(password) < 6:
         return False, "Password must be at least 6 characters long.", None
+
+    if mode == "register" and not clean_name:
+        # Derive a clean fallback name from email prefix only if caller omitted full_name
+        clean_name = clean_email.split("@")[0].replace(".", " ").title()
 
     now_iso = datetime.now(timezone.utc).isoformat()
     session_token = f"biof_{secrets.token_urlsafe(24)}"
@@ -587,7 +602,7 @@ def authenticate_or_register_user_password(
     with engine.begin() as conn:
         row = conn.execute(
             text(
-                "SELECT id, email, password_hash, password_salt, created_at, last_login_at "
+                "SELECT id, full_name, email, password_hash, password_salt, created_at, last_login_at "
                 "FROM users WHERE email = :email"
             ),
             {"email": clean_email},
@@ -602,47 +617,24 @@ def authenticate_or_register_user_password(
                 if mode == "register":
                     return (
                         False,
-                        "An account with this email already exists. Please switch to Sign In and enter your password.",
+                        "An account with this email already exists. Please sign in with your password.",
                         None,
                     )
 
                 if not verify_password_hash(password, existing_hash, existing_salt):
-                    return False, "Incorrect password for this account. Please try again.", None
+                    return False, "Incorrect email or password. Please check your credentials and try again.", None
 
+                # Backfill full_name if user had none yet
+                effective_name = (user.get("full_name") or "").strip() or clean_name or clean_email.split("@")[0].replace(".", " ").title()
                 conn.execute(
                     text("""
                     UPDATE users
-                    SET last_login_at = :now_iso, session_token = :token,
-                        otp_code = NULL, otp_expires_at = NULL
-                    WHERE email = :email
-                    """),
-                    {"now_iso": now_iso, "token": session_token, "email": clean_email},
-                )
-                updated_row = conn.execute(
-                    text(
-                        "SELECT id, email, password_hash, session_token, created_at, last_login_at "
-                        "FROM users WHERE email = :email"
-                    ),
-                    {"email": clean_email},
-                ).mappings().first()
-                return (
-                    True,
-                    "Signed in successfully (Verified via PBKDF2-HMAC-SHA256 password hash).",
-                    dict(updated_row),
-                )
-            else:
-                hashed_pw, salt_hex = hash_password(password)
-                conn.execute(
-                    text("""
-                    UPDATE users
-                    SET password_hash = :pw_hash, password_salt = :pw_salt,
-                        last_login_at = :now_iso, session_token = :token,
+                    SET full_name = :full_name, last_login_at = :now_iso, session_token = :token,
                         otp_code = NULL, otp_expires_at = NULL
                     WHERE email = :email
                     """),
                     {
-                        "pw_hash": hashed_pw,
-                        "pw_salt": salt_hex,
+                        "full_name": effective_name,
                         "now_iso": now_iso,
                         "token": session_token,
                         "email": clean_email,
@@ -650,44 +642,112 @@ def authenticate_or_register_user_password(
                 )
                 updated_row = conn.execute(
                     text(
-                        "SELECT id, email, password_hash, session_token, created_at, last_login_at "
+                        "SELECT id, full_name, email, password_hash, session_token, created_at, last_login_at "
                         "FROM users WHERE email = :email"
                     ),
                     {"email": clean_email},
                 ).mappings().first()
                 return (
                     True,
-                    "Password hashed with PBKDF2-HMAC-SHA256 and saved to your account.",
+                    "Signed in successfully.",
+                    dict(updated_row),
+                )
+            else:
+                # Existing email row from search_history backfill without a password yet
+                effective_name = clean_name or (user.get("full_name") or "").strip() or clean_email.split("@")[0].replace(".", " ").title()
+                hashed_pw, salt_hex = hash_password(password)
+                conn.execute(
+                    text("""
+                    UPDATE users
+                    SET full_name = :full_name, password_hash = :pw_hash, password_salt = :pw_salt,
+                        last_login_at = :now_iso, session_token = :token,
+                        otp_code = NULL, otp_expires_at = NULL
+                    WHERE email = :email
+                    """),
+                    {
+                        "full_name": effective_name,
+                        "pw_hash": hashed_pw,
+                        "pw_salt": salt_hex,
+                        "now_iso": now_iso,
+                        "token": session_token if mode != "register" else None,
+                        "email": clean_email,
+                    },
+                )
+                updated_row = conn.execute(
+                    text(
+                        "SELECT id, full_name, email, password_hash, session_token, created_at, last_login_at "
+                        "FROM users WHERE email = :email"
+                    ),
+                    {"email": clean_email},
+                ).mappings().first()
+                return (
+                    True,
+                    "Your account has been created successfully. Please sign in using your registered email and password."
+                    if mode == "register"
+                    else "Signed in successfully.",
                     dict(updated_row),
                 )
         else:
+            if mode == "login":
+                return (
+                    False,
+                    "No account found with this email address. Please create an account first.",
+                    None,
+                )
+            effective_name = clean_name or clean_email.split("@")[0].replace(".", " ").title()
             hashed_pw, salt_hex = hash_password(password)
             conn.execute(
                 text("""
-                INSERT INTO users (email, password_hash, password_salt, session_token, last_login_at, created_at)
-                VALUES (:email, :pw_hash, :pw_salt, :token, :now_iso, :created_at)
+                INSERT INTO users (full_name, email, password_hash, password_salt, session_token, last_login_at, created_at)
+                VALUES (:full_name, :email, :pw_hash, :pw_salt, :token, :now_iso, :created_at)
                 """),
                 {
+                    "full_name": effective_name,
                     "email": clean_email,
                     "pw_hash": hashed_pw,
                     "pw_salt": salt_hex,
-                    "token": session_token,
-                    "now_iso": now_iso,
+                    "token": session_token if mode != "register" else None,
+                    "now_iso": now_iso if mode != "register" else None,
                     "created_at": now_iso,
                 },
             )
             new_row = conn.execute(
                 text(
-                    "SELECT id, email, password_hash, session_token, created_at, last_login_at "
+                    "SELECT id, full_name, email, password_hash, session_token, created_at, last_login_at "
                     "FROM users WHERE email = :email"
                 ),
                 {"email": clean_email},
             ).mappings().first()
             return (
                 True,
-                "Account created with PBKDF2-HMAC-SHA256 salted password hash.",
+                "Your account has been created successfully. Please sign in using your registered email and password.",
                 dict(new_row),
             )
+
+
+def logout_user_session(email: str, token: Optional[str] = None) -> bool:
+    """
+    Ends the active authenticated session for `email` (or `token`) by clearing `session_token`
+    without deleting the user's account, saved reports, or search history.
+    """
+    clean_email = (email or "").strip().lower()
+    clean_token = (token or "").strip()
+    if not clean_email and not clean_token:
+        return False
+
+    engine = get_engine()
+    with engine.begin() as conn:
+        if clean_email:
+            res = conn.execute(
+                text("UPDATE users SET session_token = NULL WHERE LOWER(email) = :email"),
+                {"email": clean_email},
+            )
+        else:
+            res = conn.execute(
+                text("UPDATE users SET session_token = NULL WHERE session_token = :token"),
+                {"token": clean_token},
+            )
+        return (res.rowcount or 0) > 0
 
 
 def set_user_otp(email: str, otp_code: str, expiry_minutes: int = 10) -> Tuple[bool, str, Dict[str, Any]]:
@@ -830,6 +890,7 @@ def save_search_history(
     country: str = "India",
     country_code: str = "IN",
     state: str = "Karnataka",
+    district: str = "",
     currency: str = "INR",
     budget: float = 0.0,
     experience_level: str = "Beginner",
@@ -852,6 +913,7 @@ def save_search_history(
             "country": country,
             "country_code": country_code,
             "state": state,
+            "district": (district or city or "").strip(),
             "city": city,
             "area": area,
             "domain": domain,
@@ -870,12 +932,12 @@ def save_search_history(
             row = conn.execute(
                 text("""
                 INSERT INTO search_history (
-                    user_id, user_email, country, country_code, state, city, area, domain,
+                    user_id, user_email, country, country_code, state, district, city, area, domain,
                     currency, budget, experience_level, risk_preference,
                     user_query, data_status_label, nlp_summary, opportunities, created_at
                 )
                 VALUES (
-                    :user_id, :user_email, :country, :country_code, :state, :city, :area, :domain,
+                    :user_id, :user_email, :country, :country_code, :state, :district, :city, :area, :domain,
                     :currency, :budget, :experience_level, :risk_preference,
                     :user_query, :data_status_label, :nlp_summary, :opportunities, :created_at
                 )
@@ -888,12 +950,12 @@ def save_search_history(
             res = conn.execute(
                 text("""
                 INSERT INTO search_history (
-                    user_id, user_email, country, country_code, state, city, area, domain,
+                    user_id, user_email, country, country_code, state, district, city, area, domain,
                     currency, budget, experience_level, risk_preference,
                     user_query, data_status_label, nlp_summary, opportunities, created_at
                 )
                 VALUES (
-                    :user_id, :user_email, :country, :country_code, :state, :city, :area, :domain,
+                    :user_id, :user_email, :country, :country_code, :state, :district, :city, :area, :domain,
                     :currency, :budget, :experience_level, :risk_preference,
                     :user_query, :data_status_label, :nlp_summary, :opportunities, :created_at
                 )

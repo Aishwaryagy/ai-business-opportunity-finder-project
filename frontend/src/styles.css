@@ -1,48 +1,84 @@
 @import "tailwindcss";
 
 :root {
-  /* Dark Theme Default Tokens (Slate SaaS Palette) */
-  --bg-app: #0f172a;
-  --bg-card: #1e293b;
-  --bg-subtle: #0f172a;
-  --bg-muted: #334155;
-  --border-color: #334155;
-  --border-hover: #475569;
-  --text-primary: #f8fafc;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --color-primary: #60a5fa;
-  --color-primary-solid: #2563eb;
-  --color-primary-hover: #1d4ed8;
-  --color-secondary: #475569;
-  --color-success: #16a34a;
-  --color-warning: #d97706;
-  --color-danger: #dc2626;
-  --card-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.28), 0 1px 2px -1px rgba(0, 0, 0, 0.24);
-  --card-shadow-hover: 0 4px 12px -2px rgba(0, 0, 0, 0.36), 0 2px 4px -2px rgba(0, 0, 0, 0.24);
-  --font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  /* =========================================================================
+     PASTEL ILLUSTRATED SAAS DESIGN SYSTEM — LIGHT THEME (DEFAULT)
+     Balanced lavender, soft blue, pastel pink, mint green & clean white
+     ========================================================================= */
+  --bg-app: #F6F7FC;
+  --bg-sidebar: rgba(255, 255, 255, 0.86);
+  --bg-panel: rgba(255, 255, 255, 0.82);
+  --bg-panel-solid: #FFFFFF;
+  --bg-subtle: rgba(242, 245, 253, 0.82);
+  --bg-input: rgba(255, 255, 255, 0.94);
+  --border-color: rgba(196, 206, 242, 0.62);
+  --border-strong: rgba(165, 180, 238, 0.85);
+  --border-hover: rgba(109, 106, 232, 0.55);
+
+  --text-primary: #1E243B;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+
+  --accent-primary: #6D6AE8;
+  --accent-primary-hover: #5A56DA;
+  --accent-primary-soft: rgba(109, 106, 232, 0.12);
+  --accent-blue: #5B9BF8;
+  --accent-blue-soft: rgba(91, 155, 248, 0.14);
+  --accent-mint: #2BA67D;
+  --accent-mint-soft: rgba(43, 166, 125, 0.13);
+  --accent-pink: #E676A6;
+  --accent-pink-soft: rgba(230, 118, 166, 0.13);
+  --accent-amber: #D88A29;
+  --accent-amber-soft: rgba(216, 138, 41, 0.13);
+  --accent-danger: #DC5A65;
+  --accent-danger-soft: rgba(220, 90, 101, 0.12);
+
+  --shadow-soft: 0 8px 28px -8px rgba(79, 86, 148, 0.10), 0 2px 6px -2px rgba(79, 86, 148, 0.05);
+  --shadow-hover: 0 16px 36px -10px rgba(93, 95, 180, 0.16), 0 4px 12px -4px rgba(93, 95, 180, 0.08);
+  --shadow-pill: 0 12px 32px -8px rgba(109, 106, 232, 0.16), 0 2px 8px -2px rgba(30, 36, 59, 0.05);
+
+  --font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
-body.light-mode {
-  /* Light Theme Tokens (Clean SaaS Slate & White Palette) */
-  --bg-app: #f8fafc;
-  --bg-card: #ffffff;
-  --bg-subtle: #f1f5f9;
-  --bg-muted: #e2e8f0;
-  --border-color: #e2e8f0;
-  --border-hover: #cbd5e1;
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #64748b;
-  --color-primary: #2563eb;
-  --color-primary-solid: #2563eb;
-  --color-primary-hover: #1d4ed8;
-  --color-secondary: #475569;
-  --color-success: #16a34a;
-  --color-warning: #d97706;
-  --color-danger: #dc2626;
-  --card-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.06), 0 1px 2px -1px rgba(15, 23, 42, 0.04);
-  --card-shadow-hover: 0 4px 12px -2px rgba(15, 23, 42, 0.08), 0 2px 6px -2px rgba(15, 23, 42, 0.04);
+body.dark-mode {
+  /* =========================================================================
+     MUTED DARK THEME — Soft Slate-Lavender (No Pure Black, No Harsh Neon)
+     ========================================================================= */
+  --bg-app: #191D2C;
+  --bg-sidebar: rgba(27, 32, 49, 0.90);
+  --bg-panel: rgba(34, 40, 62, 0.84);
+  --bg-panel-solid: #22283E;
+  --bg-subtle: rgba(25, 29, 44, 0.82);
+  --bg-input: rgba(27, 32, 49, 0.94);
+  --border-color: rgba(154, 168, 218, 0.18);
+  --border-strong: rgba(154, 168, 218, 0.30);
+  --border-hover: rgba(145, 142, 248, 0.55);
+
+  --text-primary: #F1F4FB;
+  --text-secondary: #CBD5E9;
+  --text-muted: #93A1C2;
+
+  --accent-primary: #8B88F8;
+  --accent-primary-hover: #7874F0;
+  --accent-primary-soft: rgba(139, 136, 248, 0.16);
+  --accent-blue: #7CB5FB;
+  --accent-blue-soft: rgba(124, 181, 251, 0.15);
+  --accent-mint: #52D1A6;
+  --accent-mint-soft: rgba(82, 209, 166, 0.15);
+  --accent-pink: #F29AC0;
+  --accent-pink-soft: rgba(242, 154, 192, 0.15);
+  --accent-amber: #F0B45A;
+  --accent-amber-soft: rgba(240, 180, 90, 0.15);
+  --accent-danger: #F27C85;
+  --accent-danger-soft: rgba(242, 124, 133, 0.15);
+
+  --shadow-soft: 0 10px 30px -10px rgba(8, 10, 20, 0.45), 0 2px 6px -2px rgba(8, 10, 20, 0.30);
+  --shadow-hover: 0 18px 38px -12px rgba(8, 10, 20, 0.58), 0 4px 12px -4px rgba(139, 136, 248, 0.16);
+  --shadow-pill: 0 14px 36px -10px rgba(8, 10, 20, 0.50);
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 * {
@@ -52,7 +88,6 @@ body.light-mode {
 body {
   font-family: var(--font-family);
   background-color: var(--bg-app);
-  background-image: none;
   color: var(--text-primary);
   min-height: 100vh;
   margin: 0;
@@ -60,7 +95,7 @@ body {
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 #root {
@@ -68,29 +103,250 @@ body {
   z-index: 1;
 }
 
-/* Clean SaaS Card Surface */
-.glass-panel {
-  background-color: var(--bg-card);
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* =========================================================================
+   TRANSLUCENT SOFT GLASS PANELS & CARDS
+   ========================================================================= */
+.soft-panel {
+  background-color: var(--bg-panel);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-color);
-  border-radius: 12px;
-  box-shadow: var(--card-shadow);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  border-radius: 20px;
+  box-shadow: var(--shadow-soft);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease;
 }
 
-.glass-panel-hover {
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
-}
-
-.glass-panel-hover:hover {
+.soft-panel-hover:hover {
   border-color: var(--border-hover);
-  box-shadow: var(--card-shadow-hover);
+  box-shadow: var(--shadow-hover);
+  transform: translateY(-2px);
 }
 
-/* Subtle SaaS Sub-Surface */
-.saas-subtle-box {
+.soft-subpanel {
   background-color: var(--bg-subtle);
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: 14px;
+}
+
+.soft-sidebar {
+  background-color: var(--bg-sidebar);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-color: var(--border-color);
+}
+
+.soft-input {
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+.soft-input::placeholder {
+  color: var(--text-muted);
+}
+
+.soft-input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--accent-primary-soft);
+}
+
+/* Primary & Secondary Buttons */
+.btn-pastel-primary {
+  background-color: var(--accent-primary);
+  color: #FFFFFF;
+  box-shadow: 0 6px 18px -6px rgba(109, 106, 232, 0.55);
+  transition: background-color 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;
+}
+
+.btn-pastel-primary:hover:not(:disabled) {
+  background-color: var(--accent-primary-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px -6px rgba(109, 106, 232, 0.62);
+}
+
+.btn-pastel-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-pastel-secondary {
+  background-color: var(--bg-panel-solid);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.15s ease;
+}
+
+.btn-pastel-secondary:hover:not(:disabled) {
+  border-color: var(--border-hover);
+  background-color: var(--bg-subtle);
+}
+
+/* Auth Mint/Pink Button Accent */
+.btn-auth-mint {
+  background: linear-gradient(135deg, #2FA982 0%, #4BB896 100%);
+  color: #FFFFFF;
+  box-shadow: 0 8px 20px -6px rgba(47, 169, 130, 0.45);
+  transition: filter 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;
+}
+
+.btn-auth-mint:hover:not(:disabled) {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px -6px rgba(47, 169, 130, 0.52);
+}
+
+/* =========================================================================
+   SUBTLE ACCESSIBLE ANIMATIONS
+   ========================================================================= */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px);
+  }
+  50% {
+    transform: translateY(-8px) translateX(6px);
+  }
+}
+
+@keyframes driftGentle {
+  0%, 100% {
+    transform: translateX(0px);
+  }
+  50% {
+    transform: translateX(14px);
+  }
+}
+
+.animate-fadeIn {
+  animation: fadeSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-float-slow {
+  animation: floatSlow 12s ease-in-out infinite;
+}
+
+.animate-drift-gentle {
+  animation: driftGentle 18s ease-in-out infinite;
+}
+
+/* 3D Landing Scene Depth & Isometric Layer Utilities */
+.scene-3d-perspective {
+  perspective: 1200px;
+}
+
+.scene-3d-stage {
+  transform-style: preserve-3d;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.icon-3d-tile {
+  box-shadow:
+    0 10px 20px -8px rgba(109, 106, 232, 0.28),
+    inset 0 2px 3px rgba(255, 255, 255, 0.65),
+    inset 0 -3px 5px rgba(30, 36, 59, 0.08);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease;
+}
+
+.soft-panel-hover:hover .icon-3d-tile {
+  transform: translateY(-3px) rotate(-3deg) scale(1.04);
+}
+
+@keyframes floatCardA {
+  0%, 100% {
+    transform: translate3d(0, 0px, 48px);
+  }
+  50% {
+    transform: translate3d(0, -10px, 48px);
+  }
+}
+
+@keyframes floatCardB {
+  0%, 100% {
+    transform: translate3d(0, 0px, 64px);
+  }
+  50% {
+    transform: translate3d(0, -12px, 64px);
+  }
+}
+
+.animate-float-3d-a {
+  animation: floatCardA 6.5s ease-in-out infinite;
+}
+
+.animate-float-3d-b {
+  animation: floatCardB 7.8s ease-in-out infinite;
+  animation-delay: 1.2s;
+}
+
+.progress-fill {
+  transition: width 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.score-ring-circle {
+  transition: stroke-dashoffset 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fadeIn,
+  .animate-float-slow,
+  .animate-drift-gentle,
+  .animate-float-3d-a,
+  .animate-float-3d-b {
+    animation: none !important;
+  }
+  .soft-panel,
+  .soft-panel-hover,
+  .scene-3d-stage,
+  .icon-3d-tile,
+  .progress-fill,
+  .score-ring-circle {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* Range Slider Styling */
+input[type="range"].saas-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--border-strong);
+  outline: none;
+}
+
+input[type="range"].saas-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+  border: 2.5px solid #FFFFFF;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(109, 106, 232, 0.45);
+  transition: transform 0.15s ease;
+}
+
+input[type="range"].saas-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
 }
 
 /* Custom Scrollbar */
@@ -100,158 +356,33 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--bg-app);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #64748b;
+  background: var(--border-strong);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: var(--accent-primary);
 }
 
-/* ==========================================================================
-   LIGHT MODE ADAPTATION FOR TAILWIND SLATE UTILITIES
-   ========================================================================== */
-body.light-mode header {
-  background-color: #ffffff !important;
-  border-bottom-color: #e2e8f0 !important;
-  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.04) !important;
-}
-
-body.light-mode [class*="bg-slate-950"],
-body.light-mode [class*="bg-slate-900"],
-body.light-mode [class*="bg-[#0F172A]"] {
-  background-color: #f8fafc !important;
-}
-
-body.light-mode [class*="bg-slate-800"] {
-  background-color: #f1f5f9 !important;
-}
-
-body.light-mode [class*="border-slate-800"],
-body.light-mode [class*="border-slate-700"] {
-  border-color: #e2e8f0 !important;
-}
-
-body.light-mode [class*="divide-slate-800"] > :not([hidden]) ~ :not([hidden]) {
-  border-color: #e2e8f0 !important;
-}
-
-body.light-mode .text-white {
-  color: #0f172a !important;
-}
-
-/* Preserve white text on solid primary, success, warning, and danger buttons/badges */
-body.light-mode .btn-primary-text,
-body.light-mode [class*="bg-blue-600"].text-white,
-body.light-mode [class*="bg-blue-600"] .text-white,
-body.light-mode [class*="bg-blue-700"].text-white,
-body.light-mode [class*="bg-emerald-600"].text-white,
-body.light-mode [class*="bg-emerald-600"] .text-white,
-body.light-mode [class*="bg-teal-600"].text-white,
-body.light-mode [class*="bg-teal-600"] .text-white,
-body.light-mode [class*="bg-amber-600"].text-white,
-body.light-mode [class*="bg-amber-600"] .text-white,
-body.light-mode [class*="bg-amber-500"].text-white,
-body.light-mode [class*="bg-amber-500"] .text-white,
-body.light-mode [class*="bg-rose-600"].text-white,
-body.light-mode [class*="bg-red-600"].text-white,
-body.light-mode [class*="bg-indigo-600"].text-white,
-body.light-mode [class*="bg-indigo-600"] .text-white,
-body.light-mode [class*="bg-slate-600"].text-white,
-body.light-mode [class*="bg-slate-600"] .text-white,
-body.light-mode [class*="bg-slate-700"].text-white,
-body.light-mode [class*="bg-slate-700"] .text-white,
-body.light-mode [class*="bg-slate-900"].btn-keep-dark {
-  color: #ffffff !important;
-}
-
-body.light-mode .text-slate-100,
-body.light-mode .text-slate-200 {
-  color: #0f172a !important;
-}
-
-body.light-mode .text-slate-300 {
-  color: #334155 !important;
-}
-
-body.light-mode .text-slate-400,
-body.light-mode .text-slate-500 {
-  color: #64748b !important;
-}
-
-/* Semantic Accent Readability in Light Mode */
-body.light-mode .text-blue-300,
-body.light-mode .text-blue-400,
-body.light-mode .text-cyan-300,
-body.light-mode .text-cyan-400 {
-  color: #2563eb !important;
-}
-
-body.light-mode .text-emerald-200,
-body.light-mode .text-emerald-300,
-body.light-mode .text-emerald-400 {
-  color: #16a34a !important;
-}
-
-body.light-mode .text-amber-200,
-body.light-mode .text-amber-300,
-body.light-mode .text-amber-400 {
-  color: #d97706 !important;
-}
-
-body.light-mode .text-rose-200,
-body.light-mode .text-rose-300,
-body.light-mode .text-rose-400 {
-  color: #dc2626 !important;
-}
-
-body.light-mode .text-violet-200,
-body.light-mode .text-violet-300,
-body.light-mode .text-violet-400,
-body.light-mode .text-indigo-300,
-body.light-mode .text-indigo-400 {
-  color: #4f46e5 !important;
-}
-
-/* Light Mode Form Controls */
-body.light-mode input,
-body.light-mode select,
-body.light-mode textarea {
-  background-color: #ffffff !important;
-  color: #0f172a !important;
-  border-color: #cbd5e1 !important;
-}
-
-body.light-mode input:focus,
-body.light-mode select:focus,
-body.light-mode textarea:focus {
-  border-color: #2563eb !important;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
-}
-
-body.light-mode input::placeholder,
-body.light-mode textarea::placeholder {
-  color: #94a3b8 !important;
-}
-
-/* Print-Friendly Report Styling */
+/* Print Styles for Executive Business Plan PDF Export */
 @media print {
   body {
-    background: #ffffff !important;
-    color: #0f172a !important;
+    background: #FFFFFF !important;
+    color: #0F172A !important;
   }
   .no-print {
     display: none !important;
   }
-  .glass-panel {
-    background: #ffffff !important;
-    border: 1px solid #cbd5e1 !important;
+  .soft-panel {
+    background: #FFFFFF !important;
+    border: 1px solid #CBD5E1 !important;
     box-shadow: none !important;
-    color: #0f172a !important;
+    color: #0F172A !important;
+    backdrop-filter: none !important;
     break-inside: avoid;
   }
 }

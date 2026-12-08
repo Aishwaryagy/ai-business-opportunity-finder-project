@@ -1,22 +1,34 @@
 import React, { useEffect, useState } from 'react';
 import {
-  CheckCircle2,
-  KeyRound,
-  Database,
-  Cpu,
-  Globe,
+  User,
+  Sun,
+  Moon,
   ShieldCheck,
-  Zap,
+  Database,
   RefreshCw,
   Trash2,
-  Layers,
+  LogOut,
+  CheckCircle2,
 } from 'lucide-react';
 import { getPromptCacheStats, clearPromptCache } from '../services/api';
 
-export default function SettingsPage({ healthData, userEmail, onOpenLoginModal }) {
-  const integrations = healthData?.integrations || {};
-  const nlp = healthData?.nlp_engine || {};
-
+/**
+ * Simple, Organized Settings & Profile Page (Section 14)
+ * Sections:
+ *  - Personal Information & Account Details
+ *  - Theme Preferences
+ *  - Security Options
+ *  - System Status & Prompt Cache Controls
+ */
+export default function SettingsPage({
+  healthData,
+  currentUser,
+  userEmail,
+  theme = 'light',
+  onToggleTheme,
+  onLogout,
+  onOpenLoginModal,
+}) {
   const [cacheStats, setCacheStats] = useState(null);
   const [loadingCache, setLoadingCache] = useState(false);
   const [cacheNotice, setCacheNotice] = useState('');
@@ -42,7 +54,7 @@ export default function SettingsPage({ healthData, userEmail, onOpenLoginModal }
     setCacheNotice('');
     try {
       const res = await clearPromptCache();
-      setCacheNotice(res.message || 'Prompt cache cleared.');
+      setCacheNotice(res.message || 'Cache cleared.');
       await loadCacheTelemetry();
     } catch (err) {
       setCacheNotice(`Failed to clear cache: ${err.message}`);
@@ -52,40 +64,152 @@ export default function SettingsPage({ healthData, userEmail, onOpenLoginModal }
   };
 
   const metrics = cacheStats?.metrics || healthData?.prompt_cache || {};
-  const arch = cacheStats?.architecture || {};
-  const byType = cacheStats?.by_prompt_type || [];
-  const recentEntries = cacheStats?.recent_entries || [];
+  const displayName = (currentUser?.full_name || '').trim() || 'User';
+  const email = currentUser?.email || userEmail || '';
 
   return (
-    <div className="space-y-6">
-      <div className="glass-panel p-6">
-        <h1 className="text-xl font-bold text-white tracking-tight">
-          System Configuration, Prompt Caching &amp; Integrations
+    <div className="max-w-3xl mx-auto space-y-6 animate-fadeIn">
+      {/* Header */}
+      <div>
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+          Settings
         </h1>
-        <p className="text-xs sm:text-sm text-slate-400 mt-1">
-          Manage system modules, L1/L2 + Provider Context Prompt Caching, environment API keys in{' '}
-          <code>backend/.env</code>, and SQLite persistence.
+        <p className="text-sm text-[var(--text-muted)] mt-0.5">
+          Manage your account, appearance, and workspace preferences.
         </p>
       </div>
 
-      {/* Multi-Layer Prompt & Context Caching Telemetry Panel */}
-      <div className="glass-panel p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
-          <div>
-            <div className="flex items-center gap-2">
-              <Zap className="w-4 h-4 text-blue-400" />
-              <h2 className="text-base font-bold text-white">
-                Multi-Layer Prompt &amp; Context Caching Engine
-              </h2>
-              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
-                {cacheStats?.enabled !== false ? 'ACTIVE (L1 RAM + L2 SQLite + Static Prefix)' : 'DISABLED'}
-              </span>
+      {/* 1. Personal Information & Account Details */}
+      <div className="soft-panel p-6 space-y-4">
+        <div className="flex items-center gap-2.5 pb-3 border-b border-[var(--border-color)]">
+          <User className="w-4 h-4 text-[var(--accent-primary)]" />
+          <h2 className="text-base font-bold text-[var(--text-primary)]">
+            Personal Information &amp; Account
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+          <div className="soft-subpanel p-3.5">
+            <div className="text-xs text-[var(--text-muted)]">Full Name</div>
+            <div className="font-bold text-[var(--text-primary)] mt-0.5">{displayName}</div>
+          </div>
+          <div className="soft-subpanel p-3.5">
+            <div className="text-xs text-[var(--text-muted)]">Email Address</div>
+            <div className="font-bold text-[var(--text-primary)] mt-0.5 truncate">{email}</div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+          {onOpenLoginModal && (
+            <button
+              type="button"
+              onClick={onOpenLoginModal}
+              className="btn-pastel-secondary px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
+            >
+              Switch Account
+            </button>
+          )}
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer"
+              style={{ backgroundColor: 'var(--accent-danger)' }}
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Log out</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 2. Theme Preferences */}
+      <div className="soft-panel p-6 space-y-4">
+        <div className="flex items-center gap-2.5 pb-3 border-b border-[var(--border-color)]">
+          {theme === 'light' ? (
+            <Sun className="w-4 h-4 text-[var(--accent-amber)]" />
+          ) : (
+            <Moon className="w-4 h-4 text-[var(--accent-primary)]" />
+          )}
+          <h2 className="text-base font-bold text-[var(--text-primary)]">Theme Preferences</h2>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => theme !== 'light' && onToggleTheme && onToggleTheme()}
+            className={`p-4 rounded-2xl border text-left flex items-center justify-between transition cursor-pointer ${
+              theme === 'light'
+                ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]'
+                : 'border-[var(--border-color)] bg-[var(--bg-input)]'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <Sun className="w-5 h-5 text-[var(--accent-amber)]" />
+              <div>
+                <div className="text-sm font-bold text-[var(--text-primary)]">Light Pastel</div>
+                <div className="text-xs text-[var(--text-muted)]">Lavender &amp; soft blue</div>
+              </div>
             </div>
-            <p className="text-xs text-slate-400 mt-1">
-              Powered by <code>backend/services/prompt_cache_service.py</code> &bull; Combines a{' '}
-              <strong>&gt;1,024-token Canonical Static System Prefix</strong> with deterministic
-              SHA-256 L1/L2 caching.
-            </p>
+            {theme === 'light' && (
+              <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)]" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => theme !== 'dark' && onToggleTheme && onToggleTheme()}
+            className={`p-4 rounded-2xl border text-left flex items-center justify-between transition cursor-pointer ${
+              theme === 'dark'
+                ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]'
+                : 'border-[var(--border-color)] bg-[var(--bg-input)]'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <Moon className="w-5 h-5 text-[var(--accent-primary)]" />
+              <div>
+                <div className="text-sm font-bold text-[var(--text-primary)]">Muted Dark</div>
+                <div className="text-xs text-[var(--text-muted)]">Calm slate-lavender</div>
+              </div>
+            </div>
+            {theme === 'dark' && (
+              <CheckCircle2 className="w-4 h-4 text-[var(--accent-primary)]" />
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* 3. Security Options */}
+      <div className="soft-panel p-6 space-y-3">
+        <div className="flex items-center gap-2.5 pb-3 border-b border-[var(--border-color)]">
+          <ShieldCheck className="w-4 h-4 text-[var(--accent-mint)]" />
+          <h2 className="text-base font-bold text-[var(--text-primary)]">Security &amp; Session</h2>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-[var(--text-secondary)]">
+            Account session isolated per user with salted password hashing.
+          </span>
+          <span
+            className="px-2.5 py-1 rounded-full font-semibold"
+            style={{
+              backgroundColor: 'var(--accent-mint-soft)',
+              color: 'var(--accent-mint)',
+            }}
+          >
+            Active Session
+          </span>
+        </div>
+      </div>
+
+      {/* 4. System Status & Prompt Cache */}
+      <div className="soft-panel p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-color)]">
+          <div className="flex items-center gap-2.5">
+            <Database className="w-4 h-4 text-[var(--accent-blue)]" />
+            <h2 className="text-base font-bold text-[var(--text-primary)]">
+              Workspace Cache &amp; Storage
+            </h2>
           </div>
 
           <div className="flex items-center gap-2">
@@ -93,262 +217,64 @@ export default function SettingsPage({ healthData, userEmail, onOpenLoginModal }
               type="button"
               onClick={loadCacheTelemetry}
               disabled={loadingCache}
-              className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 border border-slate-800 flex items-center gap-1.5 cursor-pointer transition"
+              className="btn-pastel-secondary px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-blue-400 ${loadingCache ? 'animate-spin' : ''}`} />
-              <span>Refresh Stats</span>
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingCache ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
             </button>
             <button
               type="button"
               onClick={handleClearCache}
               disabled={loadingCache}
-              className="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-xs font-semibold text-red-400 border border-red-500/25 flex items-center gap-1.5 cursor-pointer transition"
+              className="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              style={{
+                backgroundColor: 'var(--accent-danger-soft)',
+                color: 'var(--accent-danger)',
+              }}
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>Purge Cache</span>
+              <span>Clear Cache</span>
             </button>
           </div>
         </div>
 
         {cacheNotice && (
-          <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-400">
+          <div
+            className="p-3 rounded-xl text-xs font-semibold"
+            style={{
+              backgroundColor: 'var(--accent-mint-soft)',
+              color: 'var(--accent-mint)',
+            }}
+          >
             {cacheNotice}
           </div>
         )}
 
-        {/* Prompt Cache KPI Metrics */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800">
-            <div className="text-[11px] text-slate-400">Cache Hit Rate</div>
-            <div className="text-lg font-bold text-emerald-400 mt-0.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular-nums">
+          <div className="soft-subpanel p-3.5">
+            <div className="text-[var(--text-muted)]">Cache Hit Rate</div>
+            <div className="text-base font-bold text-[var(--accent-mint)] mt-0.5">
               {metrics.hit_rate_pct ?? 0}%
             </div>
-            <div className="text-[10px] text-slate-500">
-              {metrics.total_hits ?? 0} hits / {metrics.total_requests ?? 0} lookups
+          </div>
+          <div className="soft-subpanel p-3.5">
+            <div className="text-[var(--text-muted)]">Cached Entries</div>
+            <div className="text-base font-bold text-[var(--text-primary)] mt-0.5">
+              {(metrics.l1_active_entries ?? 0) + (metrics.l2_sqlite_entries ?? 0)}
             </div>
           </div>
-
-          <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800">
-            <div className="text-[11px] text-slate-400">L1 Memory / L2 SQLite</div>
-            <div className="text-lg font-bold text-blue-400 mt-0.5">
-              {metrics.l1_active_entries ?? 0} / {metrics.l2_sqlite_entries ?? 0}
-            </div>
-            <div className="text-[10px] text-slate-500">
-              L1 hits: {metrics.l1_memory_hits ?? 0} &bull; L2 hits: {metrics.l2_sqlite_hits ?? 0}
-            </div>
-          </div>
-
-          <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800">
-            <div className="text-[11px] text-slate-400">Est. Tokens Saved</div>
-            <div className="text-lg font-bold text-indigo-400 mt-0.5">
+          <div className="soft-subpanel p-3.5">
+            <div className="text-[var(--text-muted)]">Tokens Saved</div>
+            <div className="text-base font-bold text-[var(--accent-primary)] mt-0.5">
               {(metrics.estimated_tokens_saved ?? 0).toLocaleString()}
             </div>
-            <div className="text-[10px] text-slate-500">Prefix + completion reuse</div>
           </div>
-
-          <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800">
-            <div className="text-[11px] text-slate-400">Latency Saved</div>
-            <div className="text-lg font-bold text-amber-400 mt-0.5">
-              {metrics.total_latency_saved_ms ?? 0} ms
-            </div>
-            <div className="text-[10px] text-slate-500">Sub-millisecond L1 lookups</div>
-          </div>
-
-          <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800">
-            <div className="text-[11px] text-slate-400">Static System Prefix</div>
-            <div className="text-lg font-bold text-white mt-0.5">
-              {arch.static_prefix_tokens ?? 1180} tok
-            </div>
-            <div className="text-[10px] text-emerald-400">
-              &ge;1,024 Prefix Threshold Met
+          <div className="soft-subpanel p-3.5">
+            <div className="text-[var(--text-muted)]">Storage</div>
+            <div className="text-xs font-bold text-[var(--text-primary)] mt-1 truncate">
+              {healthData?.database_info?.backend || 'Connected'}
             </div>
           </div>
-
-          <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800">
-            <div className="text-[11px] text-slate-400">Prefix SHA-256</div>
-            <div className="text-sm font-mono font-bold text-blue-400 mt-1">
-              #{arch.static_prefix_hash_short || healthData?.prompt_cache?.static_prefix_hash || 'aligned'}
-            </div>
-            <div className="text-[10px] text-slate-500">
-              TTL: {cacheStats?.ttl_minutes ?? 1440} mins
-            </div>
-          </div>
-        </div>
-
-        {/* Breakdown by Prompt Type */}
-        {byType.length > 0 && (
-          <div className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-blue-400" />
-              Cached Prompts by Pipeline Stage
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {byType.map((item) => (
-                <div
-                  key={item.prompt_type}
-                  className="p-3 rounded-lg bg-slate-900/60 border border-slate-800 flex items-center justify-between"
-                >
-                  <div>
-                    <div className="text-xs font-semibold text-white">{item.prompt_type}</div>
-                    <div className="text-[11px] text-slate-400">
-                      {item.entries} cached prompt(s) &bull; {Math.round(item.latency_saved_ms || 0)} ms saved
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <span className="px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 text-xs font-bold">
-                      {item.hits} Hits
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Recent Cached Prompt Keys */}
-        {recentEntries.length > 0 && (
-          <div className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Recent Deterministic SHA-256 Prompt Cache Entries (SQLite L2)
-            </h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-slate-800 text-slate-400">
-                    <th className="py-2 pr-3 font-semibold">Prompt Key</th>
-                    <th className="py-2 pr-3 font-semibold">Pipeline Stage</th>
-                    <th className="py-2 pr-3 font-semibold">Prefix / Total Tokens</th>
-                    <th className="py-2 pr-3 font-semibold">Cache Hits</th>
-                    <th className="py-2 font-semibold">Last Accessed</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/60 text-slate-300">
-                  {recentEntries.slice(0, 6).map((entry) => (
-                    <tr key={entry.cache_key}>
-                      <td className="py-2 pr-3 font-mono text-blue-400">
-                        {entry.cache_key.slice(0, 12)}...
-                      </td>
-                      <td className="py-2 pr-3">{entry.prompt_type}</td>
-                      <td className="py-2 pr-3">
-                        {entry.cached_tokens_est} / {entry.prompt_tokens_est} tok
-                      </td>
-                      <td className="py-2 pr-3 font-bold text-emerald-400">{entry.hit_count}</td>
-                      <td className="py-2 text-slate-400">
-                        {(entry.last_accessed_at || '').slice(0, 19).replace('T', ' ')}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Active Modules Status Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div className="glass-panel p-5 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-blue-400 uppercase tracking-wider">
-              NLP Analysis Engine
-            </span>
-            <Cpu className="w-4 h-4 text-blue-400" />
-          </div>
-          <div className="text-sm font-bold text-white">
-            {nlp.name || 'VADER-Lexicon-v3.3.2 + Statistical TF-IDF Clusterer'}
-          </div>
-          <div className="text-xs text-emerald-400 flex items-center gap-1 font-medium">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            Active Locally (Zero Paid Key Required)
-          </div>
-          <p className="text-xs text-slate-400 leading-relaxed">
-            Located in <code>backend/services/nlp_analysis_service.py</code>. Runs sentiment
-            classification and problem-theme clustering with L1/L2 corpus prompt caching.
-          </p>
-        </div>
-
-        <div className="glass-panel p-5 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-emerald-400 uppercase tracking-wider">
-              Market Data Retrieval
-            </span>
-            <Globe className="w-4 h-4 text-emerald-400" />
-          </div>
-          <div className="text-sm font-bold text-white">
-            Public Google News RSS + Optional NewsAPI
-          </div>
-          <div className="text-xs text-emerald-400 flex items-center gap-1 font-medium">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            Public RSS Feed Enabled &bull; NewsAPI Key:{' '}
-            {integrations.market_data_api_configured ? 'Configured' : 'Optional (Not Set)'}
-          </div>
-          <p className="text-xs text-slate-400 leading-relaxed">
-            Located in <code>backend/services/market_data_service.py</code>. Caches records in
-            SQLite and labels live vs. cached vs. demo data transparently.
-          </p>
-        </div>
-
-        <div className="glass-panel p-5 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-indigo-400 uppercase tracking-wider">
-              Currency &amp; SQLite Persistence
-            </span>
-            <Database className="w-4 h-4 text-indigo-400" />
-          </div>
-          <div className="text-sm font-bold text-white">
-            {healthData?.database || 'SQLite (business_opportunity.db)'}
-          </div>
-          <div className="text-xs text-emerald-400 flex items-center gap-1 font-medium">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            6 Tables Active (Incl. <code>prompt_cache</code>)
-          </div>
-          <p className="text-xs text-slate-400 leading-relaxed">
-            Stores users, search history, saved reports, market/FX caches, and SHA-256 prompt cache
-            records using parameterized SQL queries.
-          </p>
-        </div>
-      </div>
-
-      {/* How to Configure Optional Paid Keys in backend/.env */}
-      <div className="glass-panel p-6 space-y-4">
-        <h2 className="text-base font-bold text-white flex items-center gap-2">
-          <KeyRound className="w-4 h-4 text-amber-400" />
-          Environment API Keys &amp; Context Caching (<code>backend/.env</code>)
-        </h2>
-        <p className="text-xs text-slate-300 leading-relaxed">
-          The configuration template is located at <code>backend/.env.example</code>. To enable
-          optional external integrations (Google Gemini / OpenAI LLM with prefix caching,
-          NewsAPI.org, or ExchangeRate-API), copy <code>backend/.env.example</code> to{' '}
-          <code>backend/.env</code> and configure your keys:
-        </p>
-
-        <pre className="p-4 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-200 overflow-x-auto font-mono">
-{`# Inside backend/.env
-AI_PROVIDER=gemini
-AI_API_KEY=your_gemini_or_openai_key_here
-PROMPT_CACHE_ENABLED=true
-PROMPT_CACHE_TTL_MINUTES=1440
-GEMINI_CONTEXT_CACHE_TTL_SECONDS=3600
-MARKET_DATA_API_KEY=your_newsapi_org_key_here
-EXCHANGE_RATE_API_KEY=your_exchangerate_api_key_here`}
-        </pre>
-
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-slate-800">
-          <div className="text-xs text-slate-400 flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <span>
-              Active Session: <strong className="text-white">{userEmail}</strong>
-            </span>
-          </div>
-          {onOpenLoginModal && (
-            <button
-              type="button"
-              onClick={onOpenLoginModal}
-              className="btn-primary-text px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white cursor-pointer transition"
-            >
-              <span className="text-white">Switch Account (Password Login)</span>
-            </button>
-          )}
         </div>
       </div>
     </div>
