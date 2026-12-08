@@ -61,7 +61,13 @@ const [currentUser, setCurrentUser] = useState(() => {
     return null;
   }
 });
-
+const [authToken, setAuthToken] = useState(() => {
+  try {
+    return localStorage.getItem('biof_token') || '';
+  } catch {
+    return '';
+  }
+});
 
   // Public 3D Landing Page is the default entry screen on a fresh visit
   const [showLanding, setShowLanding] = useState(() => {
