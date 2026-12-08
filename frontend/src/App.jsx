@@ -68,6 +68,7 @@ const [authToken, setAuthToken] = useState(() => {
     return '';
   }
 });
+const [showLoginModal, setShowLoginModal] = useState(false);
 
   // Public 3D Landing Page is the default entry screen on a fresh visit
   const [showLanding, setShowLanding] = useState(() => {
