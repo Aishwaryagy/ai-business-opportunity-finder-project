@@ -50,29 +50,18 @@ export default function App() {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   }, []);
 
-  // User session state (persisted in localStorage; cleared completely on Logout)
-  const [currentUser, setCurrentUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem('biof_user');
-      if (saved) return JSON.parse(saved);
-      if (localStorage.getItem('biof_logged_out') === 'true') return null;
-      return {
-        id: 1,
-        full_name: 'Aishwarya G Y',
-        email: 'aishwaryagujjaryogesh@gmail.com',
-      };
-    } catch {
-      return null;
-    }
-  });
-  const [authToken, setAuthToken] = useState(() => {
-    try {
-      return localStorage.getItem('biof_token') || '';
-    } catch {
-      return '';
-    }
-  });
-  const [showLoginModal, setShowLoginModal] = useState(false);
+  
+// User session state (persisted in localStorage; cleared completely on Logout)
+const [currentUser, setCurrentUser] = useState(() => {
+  try {
+    const saved = localStorage.getItem('biof_user');
+    if (saved) return JSON.parse(saved);
+    return null;
+  } catch {
+    return null;
+  }
+});
+
 
   // Public 3D Landing Page is the default entry screen on a fresh visit
   const [showLanding, setShowLanding] = useState(() => {
